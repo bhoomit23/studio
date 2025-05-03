@@ -6,15 +6,15 @@ import type { StockInfo, HistoricalStockData, PredictionResult, IntradayStockDat
 import { StockChart } from '@/components/stock-chart';
 import { StockPrediction } from '@/components/stock-prediction';
 import { StockAlerts } from '@/components/stock-alerts';
-// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Remove unused Select
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"; // Import Combobox
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { predictStockPrice } from '@/ai/flows/predict-stock-price';
-import { getStockData } from '@/services/money-control'; // Intended source: MoneyControl for real-time price
-import { getStockVolume } from '@/services/nse'; // Intended source: NSE for volume
-import { getHistoricalStockData as fetchHistoricalData, getHistoricalIntradayStockData } from '@/services/trading-view'; // Intended: TradingView for historical daily & intraday
+import { getStockData } from '@/services/money-control'; // Intended source: MoneyControl for real-time price (CURRENTLY MOCK)
+import { getFyersStockPrice } from '@/services/fyers'; // Import Fyers service (CURRENTLY MOCK)
+import { getStockVolume } from '@/services/nse'; // Intended source: NSE for volume (CURRENTLY MOCK)
+import { getHistoricalStockData as fetchHistoricalData, getHistoricalIntradayStockData } from '@/services/trading-view'; // Intended: TradingView for historical daily & intraday (CURRENTLY MOCK)
 import { format } from 'date-fns';
 import { NIFTY_100_SYMBOLS } from '@/lib/nifty100'; // Import Nifty 100 symbols
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -114,29 +114,33 @@ export function StockDashboard() {
       yesterday.setDate(today.getDate() - 1);
       const twoYearsAgo = new Date(today.getFullYear() - 2, today.getMonth(), today.getDate());
 
-      // Fetch real-time price (MoneyControl), volume (NSE), name, prediction concurrently
-      const [priceData, volumeData, name, predictionResult] = await Promise.all([
-        getStockData(symbol), // Intended: MoneyControl
-        getStockVolume(symbol), // Intended: NSE
-        getStockName(symbol), // Async fetch/format
-        predictStockPrice({ symbol }) // AI Prediction
-      ]);
+       // Fetch real-time price (using Fyers mock), volume (NSE mock), name, prediction concurrently
+       // IMPORTANT: Replace getFyersStockPrice with getFyersStockPrice_REAL once the real implementation is verified.
+       const [priceData, volumeData, name, predictionResult] = await Promise.all([
+         getFyersStockPrice(symbol), // Using Fyers mock for price
+         // getStockData(symbol), // Use MoneyControl mock if Fyers fails
+         getStockVolume(symbol), // Intended: NSE (Currently Mock)
+         getStockName(symbol), // Async fetch/format
+         predictStockPrice({ symbol }) // AI Prediction
+       ]);
 
        // Fetch historical data separately as they depend on each other or latest price
        let dailyHistoricalPoints: HistoricalStockDataPoint[] = [];
        let intradayHistoricalPoints: IntradayStockDataPoint[] = [];
 
        try {
+           // Use the fetched (potentially mock) price as the latest price for intraday simulation
+           const latestPriceForIntraday = priceData.price;
            [dailyHistoricalPoints, intradayHistoricalPoints] = await Promise.all([
-               fetchHistoricalData(symbol, twoYearsAgo, yesterday), // Daily data (up to yesterday)
-               getHistoricalIntradayStockData(symbol, priceData.price) // Intraday data for today/last trading day
+               fetchHistoricalData(symbol, twoYearsAgo, yesterday), // Daily data (up to yesterday) (Mock)
+               getHistoricalIntradayStockData(symbol, latestPriceForIntraday) // Intraday data for today/last trading day (Mock)
            ]);
        } catch (histError) {
            console.error("Error fetching historical data:", histError);
            toast({
                title: "Warning",
                description: `Could not fetch historical data for ${symbol}. Chart may be incomplete.`,
-               variant: "destructive", // Use default variant for non-critical errors
+               variant: "default", // Use default variant for non-critical errors
            });
        }
 
@@ -174,9 +178,13 @@ export function StockDashboard() {
 
     } catch (error) {
       console.error("Error fetching stock details:", error);
+       let errorMessage = `Failed to fetch data for ${symbol}. Please try again.`;
+       if (error instanceof Error) {
+           errorMessage += ` Details: ${error.message}`;
+       }
       toast({
         title: "Error",
-        description: `Failed to fetch data for ${symbol}. Please try again.`,
+        description: errorMessage,
         variant: "destructive",
       });
       setStockInfo(null);
@@ -200,7 +208,7 @@ export function StockDashboard() {
          const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
              try {
                   // Skip fetching name here, it's fetched when needed for display/tooltip
-                 const volumeData = await getStockVolume(symbol); // Intended: NSE
+                 const volumeData = await getStockVolume(symbol); // Intended: NSE (Currently Mock)
 
                  const previousData = previousVolumes[symbol] || { volume: null, timestamp: null };
                  let volumeChangePercent: number | undefined = undefined;
@@ -213,6 +221,7 @@ export function StockDashboard() {
                  // Update volume cache for the next comparison
                  // Only update if new data is valid
                  if (volumeData.volume !== null && volumeData.timestamp !== null) {
+                     // Store the new volume as the 'previous' for the *next* check
                      previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
                  }
 
@@ -221,9 +230,9 @@ export function StockDashboard() {
                      symbol: symbol,
                      name: '', // Fetch name on demand in the alert component
                      price: null, // Not needed for volume alerts
-                     volume: volumeData.volume,
+                     volume: volumeData.volume, // Current volume
                      timestamp: volumeData.timestamp,
-                     volumeChangePercent: volumeChangePercent,
+                     volumeChangePercent: volumeChangePercent, // Change *since last check*
                  };
              } catch (error) {
                  // Don't flood console for alerts check, maybe log selectively
@@ -301,13 +310,14 @@ export function StockDashboard() {
          checkVolumeAlerts();
      };
      fetchInitialVolumes();
-  }, [selectedStockSymbol, fetchStockDetails, checkVolumeAlerts]); // Add checkVolumeAlerts dependency
+    // No need to run fetchStockDetails on mount if selectedStockSymbol triggers it
+  }, [selectedStockSymbol, fetchStockDetails]); // Remove checkVolumeAlerts from here
 
   useEffect(() => {
      // Interval for checking alerts
      const intervalId = setInterval(checkVolumeAlerts, 60000 * 5); // Check every 5 minutes
      return () => clearInterval(intervalId); // Cleanup interval on component unmount
-   }, [checkVolumeAlerts]);
+   }, [checkVolumeAlerts]); // Run checkVolumeAlerts periodically
 
 
   const handleStockChange = (value: string) => {
@@ -358,10 +368,12 @@ export function StockDashboard() {
         );
      }
 
+     const symbolWithoutNS = selectedStockSymbol.replace('.NS','');
+
      if (activeChartView === 'daily') {
          return historicalDailyData.length > 0 ? (
              <StockChart
-                 symbol={selectedStockSymbol}
+                 symbol={symbolWithoutNS}
                  data={historicalDailyData}
                  chartType="daily"
                  className="shadow-md"
@@ -369,7 +381,7 @@ export function StockDashboard() {
          ) : (
              <Card className="shadow-md">
                <CardHeader>
-                 <CardTitle>{selectedStockSymbol.replace('.NS','')} - Historical Price</CardTitle>
+                 <CardTitle>{symbolWithoutNS} - Historical Price</CardTitle>
                  <CardDescription>Daily closing stock price over time.</CardDescription>
                </CardHeader>
                <CardContent className="h-[300px] flex items-center justify-center">
@@ -380,7 +392,7 @@ export function StockDashboard() {
      } else { // Intraday view
          return historicalIntradayData.length > 0 ? (
               <StockChart
-                  symbol={selectedStockSymbol.replace('.NS','')}
+                  symbol={symbolWithoutNS}
                   data={historicalIntradayData}
                   chartType="intraday"
                   className="shadow-md"
@@ -388,7 +400,7 @@ export function StockDashboard() {
           ) : (
               <Card className="shadow-md">
                 <CardHeader>
-                  <CardTitle>{selectedStockSymbol.replace('.NS','')} - Intraday Price</CardTitle>
+                  <CardTitle>{symbolWithoutNS} - Intraday Price</CardTitle>
                   <CardDescription>Today's intraday stock price.</CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px] flex items-center justify-center">
@@ -438,7 +450,7 @@ export function StockDashboard() {
                </CardHeader>
                <CardContent className="grid grid-cols-2 gap-4 text-sm">
                    <div>
-                       <p className="text-muted-foreground">Price</p>
+                       <p className="text-muted-foreground">Price (INR)</p>
                        {isLoadingInfo ? <Skeleton className="h-6 w-20 mt-1" /> :
                            selectedStockSymbol ?
                             <p className="font-semibold text-lg text-primary">
@@ -467,9 +479,11 @@ export function StockDashboard() {
                 <TabsTrigger value="intraday" disabled={!selectedStockSymbol}>Intraday Chart</TabsTrigger>
               </TabsList>
               <TabsContent value="daily">
+                {/* Conditionally render based on active tab to avoid rendering both */}
                 {activeChartView === 'daily' && renderChart()}
               </TabsContent>
               <TabsContent value="intraday">
+                 {/* Conditionally render based on active tab */}
                 {activeChartView === 'intraday' && renderChart()}
               </TabsContent>
             </Tabs>
@@ -479,7 +493,12 @@ export function StockDashboard() {
 
         {/* Sidebar Column */}
         <div className="space-y-6">
-          <StockPrediction prediction={prediction} isLoading={isLoadingPrediction} className="shadow-md" symbol={selectedStockSymbol ? selectedStockSymbol.replace('.NS','') : ''}/>
+           <StockPrediction
+              prediction={prediction}
+              isLoading={isLoadingPrediction}
+              className="shadow-md"
+              symbol={displayedStockSymbol} // Pass the symbol without .NS
+           />
           <StockAlerts alerts={alerts} isLoading={isLoadingAlerts} className="shadow-md"/>
            {/* Placeholder for future components */}
            {/* <Card>
