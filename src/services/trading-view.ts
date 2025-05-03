@@ -1,4 +1,16 @@
 /**
+ * @fileoverview Service for retrieving historical stock data.
+ * Intended source: Fyers or similar platform providing historical data.
+ * NOTE: This is currently a MOCK implementation.
+ */
+
+// IMPORTANT: Replace with your actual API credentials for HISTORICAL data
+const HISTORICAL_API_KEY = 'yUDBKoAr'; // API Key for historical data source
+const HISTORICAL_SECRET_KEY = '8231666c-1e61-4904-8b7c-f3e488cb7a0d'; // Secret Key for historical data source
+// These keys are placeholders for a potential real implementation.
+// The current mock functions do not use these keys.
+
+/**
  * Represents historical stock data point.
  */
 export interface HistoricalStockDataPoint {
@@ -44,7 +56,7 @@ export interface IntradayStockDataPoint {
 
 /**
  * Asynchronously retrieves historical stock data for a given stock symbol.
- * Intended source: TradingView.
+ * Intended source: TradingView/Fyers Historical API.
  *
  * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
  * @param from The start date for the historical data (inclusive).
@@ -57,7 +69,7 @@ export async function getHistoricalStockData(
   to: Date
 ): Promise<HistoricalStockDataPoint[]> {
   // --- Mock Implementation ---
-  // TODO: Replace with actual TradingView API call or reliable scraping (respecting terms of service).
+  // TODO: Replace with actual API call using HISTORICAL_API_KEY and HISTORICAL_SECRET_KEY.
 
   const data: HistoricalStockDataPoint[] = [];
   let currentDate = new Date(from);
@@ -69,7 +81,8 @@ export async function getHistoricalStockData(
   // Initial starting price typical for INR stocks
   let lastClose = Math.random() * 3000 + 100; // Starting price between 100 and 3100 INR
 
-  console.log(`[Mock TradingView] Generating DAILY data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
+  console.log(`[Mock Historical API] Generating DAILY data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
+  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}...`); // Avoid logging keys
 
   while (currentDate <= endDate) {
     // Simulate weekends (skip Saturday and Sunday)
@@ -109,7 +122,7 @@ export async function getHistoricalStockData(
     currentDate.setDate(currentDate.getDate() + 1); // Move to the next day
   }
 
-   console.log(`[Mock TradingView] Generated ${data.length} daily data points for ${symbol}`);
+   console.log(`[Mock Historical API] Generated ${data.length} daily data points for ${symbol}`);
 
   return data;
 }
@@ -117,7 +130,7 @@ export async function getHistoricalStockData(
 
 /**
  * Asynchronously retrieves historical intraday (e.g., 5-minute) stock data for a given stock symbol for the latest available trading day.
- * Intended source: TradingView or similar.
+ * Intended source: TradingView/Fyers or similar.
  *
  * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
  * @param latestPrice The most recent known price, used as a starting point for simulation.
@@ -128,7 +141,7 @@ export async function getHistoricalIntradayStockData(
   latestPrice: number | null
 ): Promise<IntradayStockDataPoint[]> {
   // --- Mock Implementation ---
-  // TODO: Replace with actual API call or reliable scraping.
+  // TODO: Replace with actual API call using HISTORICAL_API_KEY and HISTORICAL_SECRET_KEY.
 
   const data: IntradayStockDataPoint[] = [];
   const now = new Date();
@@ -156,7 +169,9 @@ export async function getHistoricalIntradayStockData(
   const endTime = new Date(tradingDay);
   endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
 
-  console.log(`[Mock TradingView] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
+  console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
+  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}...`); // Avoid logging keys
+
 
   let currentTime = new Date(tradingDay);
 
@@ -182,13 +197,13 @@ export async function getHistoricalIntradayStockData(
 
   }
 
-   console.log(`[Mock TradingView] Generated ${data.length} intraday data points for ${symbol}`);
+   console.log(`[Mock Historical API] Generated ${data.length} intraday data points for ${symbol}`);
 
   // If no data was generated (e.g., called before market open), return empty
   if (data.length === 0 && tradingDay.toDateString() === now.toDateString() && (hour < 9 || (hour === 9 && now.getMinutes() < 15))) {
-      console.log(`[Mock TradingView] Market not open yet for ${symbol}, returning no intraday data.`);
+      console.log(`[Mock Historical API] Market not open yet for ${symbol}, returning no intraday data.`);
   } else if (data.length === 0) {
-       console.log(`[Mock TradingView] No intraday data generated for ${symbol} on ${tradingDay.toDateString()} (could be holiday or issue).`);
+       console.log(`[Mock Historical API] No intraday data generated for ${symbol} on ${tradingDay.toDateString()} (could be holiday or issue).`);
   }
 
 
