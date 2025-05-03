@@ -2,11 +2,12 @@
 "use client"
 
 import React, { useState, useEffect, useCallback } from 'react';
-import type { StockInfo, HistoricalStockData, PredictionResult, IntradayStockData, IntradayStockDataPoint } from '@/types';
+import type { StockInfo, HistoricalStockData, PredictionResult, IntradayStockData, IntradayStockDataPoint, HistoricalStockDataPoint } from '@/types';
 import { StockChart } from '@/components/stock-chart';
 import { StockPrediction } from '@/components/stock-prediction';
 import { StockAlerts } from '@/components/stock-alerts';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Remove unused Select
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox"; // Import Combobox
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
@@ -41,7 +42,15 @@ const getStockName = async (symbol: string): Promise<string> => {
     };
     // Basic logic to format name from symbol if not mapped
     const formattedSymbol = symbol.replace('.NS', '').replace(/([A-Z])/g, ' $1').trim();
-    return names[symbol] || formattedSymbol; // Fallback to formatted symbol
+    const name = names[symbol];
+    if (name) return name;
+
+    // Fallback: Try to capitalize words correctly for unmapped symbols
+    return formattedSymbol
+        .toLowerCase()
+        .split(' ')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
 };
 
 
@@ -62,7 +71,25 @@ export function StockDashboard() {
   const [isLoadingPrediction, setIsLoadingPrediction] = useState(false);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
   const [activeChartView, setActiveChartView] = useState<ChartView>('daily');
+  const [stockOptions, setStockOptions] = useState<ComboboxOption[]>([]);
   const { toast } = useToast();
+
+  // Generate options for Combobox
+  useEffect(() => {
+    const generateOptions = async () => {
+        const options = await Promise.all(
+            NIFTY_100_SYMBOLS.map(async (symbol) => ({
+                value: symbol,
+                label: `${symbol.replace('.NS', '')} (${await getStockName(symbol)})`, // Show symbol and name
+            }))
+        );
+        // Sort options alphabetically by label (the displayed text)
+        options.sort((a, b) => a.label.localeCompare(b.label));
+        setStockOptions(options);
+    };
+    generateOptions();
+  }, []);
+
 
   const fetchStockDetails = useCallback(async (symbol: string) => {
     setIsLoadingInfo(true);
@@ -72,6 +99,14 @@ export function StockDashboard() {
     setHistoricalDailyData([]);
     setHistoricalIntradayData([]);
     setPrediction(null);
+
+    if (!symbol) {
+       toast({ title: "Info", description: "Please select a stock." });
+       setIsLoadingInfo(false);
+       setIsLoadingChart(false);
+       setIsLoadingPrediction(false);
+       return;
+     }
 
     try {
       const today = new Date();
@@ -83,7 +118,7 @@ export function StockDashboard() {
       const [priceData, volumeData, name, predictionResult] = await Promise.all([
         getStockData(symbol), // Intended: MoneyControl
         getStockVolume(symbol), // Intended: NSE
-        getStockName(symbol), // Mocked / Basic Formatting
+        getStockName(symbol), // Async fetch/format
         predictStockPrice({ symbol }) // AI Prediction
       ]);
 
@@ -164,10 +199,8 @@ export function StockDashboard() {
          // Fetch volume for all Nifty 100 stocks
          const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
              try {
-                 const [volumeData, name] = await Promise.all([
-                     getStockVolume(symbol), // Intended: NSE
-                     getStockName(symbol) // Mocked / Basic Formatting
-                 ]);
+                  // Skip fetching name here, it's fetched when needed for display/tooltip
+                 const volumeData = await getStockVolume(symbol); // Intended: NSE
 
                  const previousData = previousVolumes[symbol] || { volume: null, timestamp: null };
                  let volumeChangePercent: number | undefined = undefined;
@@ -186,7 +219,7 @@ export function StockDashboard() {
 
                  return {
                      symbol: symbol,
-                     name: name,
+                     name: '', // Fetch name on demand in the alert component
                      price: null, // Not needed for volume alerts
                      volume: volumeData.volume,
                      timestamp: volumeData.timestamp,
@@ -204,9 +237,22 @@ export function StockDashboard() {
 
          // Filter for significant changes
          const significantChangeThreshold = 50; // Alert if volume change > 50%
-         currentAlerts = validResults.filter(
+         let filteredAlerts = validResults.filter(
            alert => alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold
          );
+
+         // Fetch names only for the filtered alerts
+         const alertsWithNamesPromises = filteredAlerts.map(async (alert) => {
+             try {
+                 const name = await getStockName(alert.symbol);
+                 return { ...alert, name: name };
+             } catch {
+                 return { ...alert, name: alert.symbol.replace('.NS', '') }; // Fallback name
+             }
+         });
+
+         currentAlerts = await Promise.all(alertsWithNamesPromises);
+
 
          // Sort alerts by absolute change percentage descending
          currentAlerts.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
@@ -237,7 +283,9 @@ export function StockDashboard() {
 
 
   useEffect(() => {
-    fetchStockDetails(selectedStockSymbol);
+    if (selectedStockSymbol) {
+        fetchStockDetails(selectedStockSymbol);
+    }
      // Fetch initial volume data for comparison baseline when component mounts
      // This populates `previousVolumes` for the first run of `checkVolumeAlerts`
      const fetchInitialVolumes = async () => {
@@ -263,8 +311,19 @@ export function StockDashboard() {
 
 
   const handleStockChange = (value: string) => {
-    setSelectedStockSymbol(value);
-    setActiveChartView('daily'); // Reset to daily view when stock changes
+     // Check if the value is a valid symbol before setting
+     if (NIFTY_100_SYMBOLS.includes(value)) {
+         setSelectedStockSymbol(value);
+         setActiveChartView('daily'); // Reset to daily view when stock changes
+     } else if (value === "") {
+         // Handle case where combobox is cleared (if that's possible/desired)
+         setSelectedStockSymbol("");
+         setStockInfo(null);
+         setHistoricalDailyData([]);
+         setHistoricalIntradayData([]);
+         setPrediction(null);
+     }
+      // Do nothing if the value isn't a valid symbol (e.g., during search typing)
   };
 
   const handleChartViewChange = (value: string) => {
@@ -285,6 +344,19 @@ export function StockDashboard() {
              </Card>
          );
      }
+     if (!selectedStockSymbol) {
+        return (
+            <Card className="shadow-md">
+              <CardHeader>
+                <CardTitle>Stock Chart</CardTitle>
+                <CardDescription>Select a stock to view its chart.</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[300px] flex items-center justify-center">
+                 <p className="text-muted-foreground">No stock selected.</p>
+              </CardContent>
+            </Card>
+        );
+     }
 
      if (activeChartView === 'daily') {
          return historicalDailyData.length > 0 ? (
@@ -297,7 +369,7 @@ export function StockDashboard() {
          ) : (
              <Card className="shadow-md">
                <CardHeader>
-                 <CardTitle>{selectedStockSymbol} - Historical Price</CardTitle>
+                 <CardTitle>{selectedStockSymbol.replace('.NS','')} - Historical Price</CardTitle>
                  <CardDescription>Daily closing stock price over time.</CardDescription>
                </CardHeader>
                <CardContent className="h-[300px] flex items-center justify-center">
@@ -308,7 +380,7 @@ export function StockDashboard() {
      } else { // Intraday view
          return historicalIntradayData.length > 0 ? (
               <StockChart
-                  symbol={selectedStockSymbol}
+                  symbol={selectedStockSymbol.replace('.NS','')}
                   data={historicalIntradayData}
                   chartType="intraday"
                   className="shadow-md"
@@ -316,7 +388,7 @@ export function StockDashboard() {
           ) : (
               <Card className="shadow-md">
                 <CardHeader>
-                  <CardTitle>{selectedStockSymbol} - Intraday Price</CardTitle>
+                  <CardTitle>{selectedStockSymbol.replace('.NS','')} - Intraday Price</CardTitle>
                   <CardDescription>Today's intraday stock price.</CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px] flex items-center justify-center">
@@ -327,25 +399,26 @@ export function StockDashboard() {
      }
   };
 
+  const displayedStockName = stockInfo?.name || (selectedStockSymbol ? selectedStockSymbol.replace('.NS', '') : "Select Stock");
+  const displayedStockSymbol = selectedStockSymbol ? selectedStockSymbol.replace('.NS', '') : "";
+
 
   return (
     <div className="container mx-auto p-4 md:p-6 lg:p-8 space-y-6">
       <header className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
         <h1 className="text-3xl font-bold text-primary">StockVision Dashboard</h1>
          <div className="w-full md:w-auto">
-           <Select onValueChange={handleStockChange} defaultValue={selectedStockSymbol}>
-             <SelectTrigger className="w-full md:w-[200px] bg-card shadow-sm">
-               <SelectValue placeholder="Select Stock" />
-             </SelectTrigger>
-             <SelectContent>
-               {NIFTY_100_SYMBOLS.map((symbol) => (
-                 <SelectItem key={symbol} value={symbol}>
-                   {/* Display formatted name or symbol */}
-                   {symbol.replace('.NS', '')}
-                 </SelectItem>
-               ))}
-             </SelectContent>
-           </Select>
+           {/* Replace Select with Combobox */}
+           <Combobox
+             options={stockOptions}
+             value={selectedStockSymbol}
+             onValueChange={handleStockChange}
+             placeholder="Search or select stock..."
+             searchPlaceholder="Search stock name/symbol..."
+             emptyText="No matching stock found."
+             className="w-full md:w-[280px] bg-card shadow-sm" // Adjust width as needed
+             popoverClassName="w-[--radix-popover-trigger-width]" // Make popover same width as trigger
+           />
          </div>
       </header>
 
@@ -355,27 +428,33 @@ export function StockDashboard() {
            <Card className="shadow-md">
                <CardHeader>
                    <CardTitle className="text-2xl">
-                       {isLoadingInfo ? <Skeleton className="h-8 w-48" /> : stockInfo?.name || selectedStockSymbol} ({selectedStockSymbol})
+                      {isLoadingInfo ? <Skeleton className="h-8 w-48" /> : `${displayedStockName} ${displayedStockSymbol ? `(${displayedStockSymbol})` : ''}`}
                    </CardTitle>
                    <CardDescription>
-                        {isLoadingInfo ? <Skeleton className="h-4 w-64 mt-1" /> : `Last updated: ${stockInfo?.timestamp ? format(stockInfo.timestamp, 'PPpp') : 'N/A'}`}
+                        {isLoadingInfo ? <Skeleton className="h-4 w-64 mt-1" /> :
+                           selectedStockSymbol ? `Last updated: ${stockInfo?.timestamp ? format(stockInfo.timestamp, 'PPpp') : 'Fetching...'}` : 'Select a stock to view details.'
+                         }
                    </CardDescription>
                </CardHeader>
                <CardContent className="grid grid-cols-2 gap-4 text-sm">
                    <div>
                        <p className="text-muted-foreground">Price</p>
                        {isLoadingInfo ? <Skeleton className="h-6 w-20 mt-1" /> :
-                           <p className="font-semibold text-lg text-primary">
-                               {stockInfo?.price !== null && stockInfo?.price !== undefined ? `₹${stockInfo.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}
-                           </p>
+                           selectedStockSymbol ?
+                            <p className="font-semibold text-lg text-primary">
+                                {stockInfo?.price !== null && stockInfo?.price !== undefined ? `₹${stockInfo.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}
+                            </p>
+                           : <p className="font-semibold text-lg text-muted-foreground">-</p>
                        }
                    </div>
                    <div>
                        <p className="text-muted-foreground">Volume</p>
                        {isLoadingInfo ? <Skeleton className="h-6 w-24 mt-1" /> :
+                          selectedStockSymbol ?
                            <p className="font-semibold text-lg">
                                {stockInfo?.volume !== null && stockInfo?.volume !== undefined ? stockInfo.volume.toLocaleString('en-IN') : 'N/A'}
                            </p>
+                           : <p className="font-semibold text-lg text-muted-foreground">-</p>
                        }
                    </div>
                </CardContent>
@@ -384,8 +463,8 @@ export function StockDashboard() {
             {/* Chart Section with Tabs */}
             <Tabs value={activeChartView} onValueChange={handleChartViewChange} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-4">
-                <TabsTrigger value="daily">Daily Chart</TabsTrigger>
-                <TabsTrigger value="intraday">Intraday Chart</TabsTrigger>
+                <TabsTrigger value="daily" disabled={!selectedStockSymbol}>Daily Chart</TabsTrigger>
+                <TabsTrigger value="intraday" disabled={!selectedStockSymbol}>Intraday Chart</TabsTrigger>
               </TabsList>
               <TabsContent value="daily">
                 {activeChartView === 'daily' && renderChart()}
@@ -400,7 +479,7 @@ export function StockDashboard() {
 
         {/* Sidebar Column */}
         <div className="space-y-6">
-          <StockPrediction prediction={prediction} isLoading={isLoadingPrediction} className="shadow-md" symbol={selectedStockSymbol}/>
+          <StockPrediction prediction={prediction} isLoading={isLoadingPrediction} className="shadow-md" symbol={selectedStockSymbol ? selectedStockSymbol.replace('.NS','') : ''}/>
           <StockAlerts alerts={alerts} isLoading={isLoadingAlerts} className="shadow-md"/>
            {/* Placeholder for future components */}
            {/* <Card>

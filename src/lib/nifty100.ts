@@ -4,60 +4,114 @@
  * Source: Based on publicly available Nifty 100 constituents lists.
  */
 export const NIFTY_100_SYMBOLS: string[] = [
-    'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS',
-    'HINDUNILVR.NS', 'SBIN.NS', 'BHARTIARTL.NS', 'ITC.NS', 'LTIM.NS', // L&T Infotech merged with Mindtree -> LTIMindtree
-    'KOTAKBANK.NS', 'HCLTECH.NS', 'LT.NS', 'AXISBANK.NS', 'BAJFINANCE.NS',
-    'ASIANPAINT.NS', 'MARUTI.NS', 'SUNPHARMA.NS', 'TITAN.NS', 'ULTRACEMCO.NS',
-    'WIPRO.NS', 'NESTLEIND.NS', 'ONGC.NS', 'ADANIENT.NS', 'JSWSTEEL.NS',
-    'NTPC.NS', 'POWERGRID.NS', 'M&M.NS', 'ADANIGREEN.NS', 'TATAMOTORS.NS', // Adani Green added
-    'BAJAJFINSV.NS', 'COALINDIA.NS', 'HINDALCO.NS', 'SBILIFE.NS', 'GRASIM.NS',
-    'DRREDDY.NS', 'TATACONSUM.NS', 'TECHM.NS', 'BRITANNIA.NS', 'CIPLA.NS',
-    'EICHERMOT.NS', 'SHREECEM.NS', 'DIVISLAB.NS', 'BPCL.NS', 'INDUSINDBK.NS',
-    'BAJAJ-AUTO.NS', 'APOLLOHOSP.NS', 'HEROMOTOCO.NS', 'HDFCLIFE.NS', 'IOC.NS',
-    'SBICARD.NS', 'TATAPOWER.NS', // Tata Power added
-    'BOSCHLTD.NS', 'HAVELLS.NS', 'PIDILITIND.NS', 'DABUR.NS', 'ICICIGI.NS',
-    'ICICIPRULI.NS', 'GAIL.NS', 'SIEMENS.NS', 'AMBUJACEM.NS', 'DLF.NS',
-    'UPL.NS', 'VEDL.NS', // Vedanta added
-    'INDIGO.NS', // InterGlobe Aviation added
-    'MARICO.NS', 'BERGEPAINT.NS', 'PEL.NS', // Piramal Enterprises added
-    'GODREJCP.NS', 'GLAND.NS', // Gland Pharma added
-    'COLPAL.NS', 'MUTHOOTFIN.NS', // Muthoot Finance added
-    'BANKBARODA.NS', 'HDFCAMC.NS',
-    'PGHH.NS', 'ADANIPORTS.NS', 'HINDZINC.NS', 'MCDOWELL-N.NS', // United Spirits
-    'TRENT.NS', // Trent added
-    'JSWENERGY.NS', // JSW Energy added
-    'MOTHERSON.NS', // Samvardhana Motherson added
-    'ABB.NS', // ABB India added
-    'PNB.NS', // Punjab National Bank added
-    'BEL.NS', // Bharat Electronics added
-    'CHOLAFIN.NS', // Cholamandalam added
-    'VARUNBEV.NS', // Varun Beverages added
-    'IRCTC.NS', // IRCTC added
-    'INDUSTOWER.NS', // Indus Towers added
-    'HAL.NS', // Hindustan Aeronautics added
-    'ZOMATO.NS', // Zomato added
-    'TVSMOTOR.NS', // TVS Motor added
+    'ABB.NS',
     'ADANIENSOL.NS', // Adani Energy Solutions (formerly Adani Transmission)
-    'SRF.NS', // SRF added
-    'SIEMENS.NS', // Note: Siemens might appear twice if constituents changed rapidly, ensure uniqueness if needed. Keeping as per potential list.
-    'ALKEM.NS', // Alkem added
-    'AUROPHARMA.NS', // Aurobindo Pharma
-    'LUPIN.NS', // Lupin
-    // Ensure the list has exactly 100 unique entries based on the latest Nifty 100 composition.
-    // This list might have slightly more or less than 100 due to index changes.
-    // Please verify against the official NSE Nifty 100 list for accuracy.
+    'ADANIENT.NS',
+    'ADANIGREEN.NS',
+    'ADANIPORTS.NS',
+    'ALKEM.NS',
+    'AMBUJACEM.NS',
+    'APOLLOHOSP.NS',
+    'ASIANPAINT.NS',
+    'AUROPHARMA.NS',
+    'AXISBANK.NS',
+    'BAJAJ-AUTO.NS',
+    'BAJFINANCE.NS',
+    'BAJAJFINSV.NS',
+    'BANKBARODA.NS',
+    'BEL.NS',
+    'BERGEPAINT.NS',
+    'BHARTIARTL.NS',
+    'BOSCHLTD.NS',
+    'BPCL.NS',
+    'BRITANNIA.NS',
+    'CHOLAFIN.NS',
+    'CIPLA.NS',
+    'COALINDIA.NS',
+    'COLPAL.NS',
+    'DABUR.NS',
+    'DIVISLAB.NS',
+    'DLF.NS',
+    'DRREDDY.NS',
+    'EICHERMOT.NS',
+    'GAIL.NS',
+    'GLAND.NS',
+    'GODREJCP.NS',
+    'GRASIM.NS',
+    'HAL.NS', // Hindustan Aeronautics
+    'HAVELLS.NS',
+    'HCLTECH.NS',
+    'HDFCAMC.NS',
+    'HDFCBANK.NS',
+    'HDFCLIFE.NS',
+    'HEROMOTOCO.NS',
+    'HINDALCO.NS',
+    'HINDUNILVR.NS',
+    'HINDZINC.NS',
+    'ICICIBANK.NS',
+    'ICICIGI.NS',
+    'ICICIPRULI.NS',
+    'INDIGO.NS', // InterGlobe Aviation
+    'INDUSINDBK.NS',
+    'INDUSTOWER.NS', // Indus Towers
+    'INFY.NS',
+    'IOC.NS',
+    'IRCTC.NS', // IRCTC
+    'ITC.NS',
+    'JSWENERGY.NS', // JSW Energy
+    'JSWSTEEL.NS',
+    'KOTAKBANK.NS',
+    'LTIM.NS', // LTIMindtree
+    'LT.NS',
+    'LUPIN.NS',
+    'M&M.NS',
+    'MARICO.NS',
+    'MARUTI.NS',
+    'MCDOWELL-N.NS', // United Spirits
+    'MOTHERSON.NS', // Samvardhana Motherson
+    'MUTHOOTFIN.NS',
+    'NESTLEIND.NS',
+    'NTPC.NS',
+    'ONGC.NS',
+    'PEL.NS', // Piramal Enterprises
+    'PGHH.NS',
+    'PIDILITIND.NS',
+    'PNB.NS', // Punjab National Bank
+    'POWERGRID.NS',
+    'RELIANCE.NS',
+    'SBICARD.NS',
+    'SBILIFE.NS',
+    'SBIN.NS',
+    'SHREECEM.NS',
+    'SIEMENS.NS',
+    'SRF.NS',
+    'SUNPHARMA.NS',
+    'TATACONSUM.NS',
+    'TATAMOTORS.NS',
+    'TATAPOWER.NS',
+    'TCS.NS',
+    'TECHM.NS',
+    'TITAN.NS',
+    'TRENT.NS',
+    'TVSMOTOR.NS', // TVS Motor
+    'ULTRACEMCO.NS',
+    'UPL.NS',
+    'VARUNBEV.NS', // Varun Beverages
+    'VEDL.NS',
+    'WIPRO.NS',
+    'ZOMATO.NS',
 ];
 
-// Function to remove duplicates and ensure 100 entries (optional, depends on strictness)
-function getCleanNifty100List(): string[] {
-    const uniqueSymbols = Array.from(new Set(NIFTY_100_SYMBOLS));
-    // If needed, you could implement logic here to fetch the official list
-    // or adjust based on a known reliable source if the count is off.
-    // For now, just return the unique symbols from the hardcoded list.
-    console.log(`Nifty 100 list initialized with ${uniqueSymbols.length} unique symbols.`);
-    return uniqueSymbols;
+// Verify the count
+console.log(`Nifty 100 list initialized with ${NIFTY_100_SYMBOLS.length} symbols.`);
+
+// Ensure uniqueness (though the above list seems unique already)
+const uniqueSymbols = Array.from(new Set(NIFTY_100_SYMBOLS));
+if (uniqueSymbols.length !== NIFTY_100_SYMBOLS.length) {
+    console.warn("Duplicate symbols found in NIFTY_100_SYMBOLS list. Using unique list.");
+    // Optionally reassign: NIFTY_100_SYMBOLS = uniqueSymbols;
 }
 
-export const CLEAN_NIFTY_100_SYMBOLS = getCleanNifty100List();
-// Use CLEAN_NIFTY_100_SYMBOLS in your application if strict uniqueness is required.
-// The original NIFTY_100_SYMBOLS is kept for reference.
+// No need to export CLEAN_NIFTY_100_SYMBOLS separately if the main list is clean.
+// Keep export simple.
+// export const CLEAN_NIFTY_100_SYMBOLS = NIFTY_100_SYMBOLS;
