@@ -9,8 +9,8 @@
 import type { StockData } from '@/types';
 
 // IMPORTANT: Replace with your actual Fyers API credentials
-const FYERS_APP_ID = 'S0eG4D51'; // Your Fyers App ID (API Key)
-const FYERS_SECRET_KEY = 'dc61e170-0a5c-4e11-8313-31100a4c6005'; // Your Fyers Secret Key
+const FYERS_APP_ID = '0ytpH7a'; // Your Fyers App ID (API Key)
+const FYERS_SECRET_KEY = '72d8429f-331a-4ce3-9b3b-66758e3acf7b'; // Your Fyers Secret Key
 const FYERS_REDIRECT_URI = 'http://localhost:9002'; // Adjust if your redirect URI is different
 
 // --- Mock Implementation ---
