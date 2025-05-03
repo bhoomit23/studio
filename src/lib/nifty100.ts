@@ -83,7 +83,7 @@ export const NIFTY_100_SYMBOLS: string[] = [
     'SBILIFE.NS',
     'SBIN.NS',
     'SHREECEM.NS',
-    'SIEMENS.NS',
+    'SIEMENS.NS', // Ensured only one instance
     'SRF.NS',
     'SUNPHARMA.NS',
     'TATACONSUM.NS',
