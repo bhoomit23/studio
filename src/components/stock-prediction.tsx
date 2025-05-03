@@ -20,10 +20,10 @@ export function StockPrediction({ symbol, prediction, isLoading, className }: St
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="text-primary" />
-          AI Price Prediction (Until May 2, 2025)
+          AI Price Prediction (Next Two Months)
         </CardTitle>
         <CardDescription>
-          {isLoading ? 'Loading forecast...' : `AI-powered forecast for ${symbol}.`}
+          {isLoading ? 'Loading forecast...' : `AI-powered forecast for ${symbol} based on historical data.`}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -34,7 +34,7 @@ export function StockPrediction({ symbol, prediction, isLoading, className }: St
             <Skeleton className="h-4 w-[70%]" />
           </div>
         ) : prediction ? (
-          <p className="text-sm text-foreground">{prediction.prediction}</p>
+          <p className="text-sm text-foreground leading-relaxed">{prediction.prediction}</p>
         ) : (
           <p className="text-sm text-muted-foreground">No prediction available.</p>
         )}
