@@ -1,3 +1,9 @@
+import { StockDashboard } from '@/components/stock-dashboard';
+
 export default function Home() {
-  return <></>;
+  return (
+    <main>
+      <StockDashboard />
+    </main>
+  );
 }
