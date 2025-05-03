@@ -20,14 +20,15 @@ export interface StockVolume {
 const previousVolumes: Record<string, number> = {};
 
 /**
- * Asynchronously retrieves stock volume information for a given stock symbol from NSE.
+ * Asynchronously retrieves stock volume information for a given stock symbol.
+ * Intended source: NSE.
  *
- * @param symbol The stock symbol to retrieve volume data for.
+ * @param symbol The stock symbol to retrieve volume data for (e.g., 'RELIANCE.NS').
  * @returns A promise that resolves to a StockVolume object.
  */
 export async function getStockVolume(symbol: string): Promise<StockVolume> {
-  // TODO: Implement this by calling a real NSE API or scraping (respecting terms of service).
-  // Using random data for demonstration purposes.
+  // --- Mock Implementation ---
+  // TODO: Replace with actual NSE API call or reliable scraping (respecting terms of service).
 
   // Simulate somewhat realistic volume fluctuations
   const baseVolume = previousVolumes[symbol] || Math.random() * 5000000 + 100000; // Base volume between 100k and 5.1M
@@ -38,11 +39,14 @@ export async function getStockVolume(symbol: string): Promise<StockVolume> {
    if (Math.random() < 0.05) { // 5% chance of a large change
        const spikeFactor = Math.random() > 0.5 ? (Math.random() * 1.5 + 1.5) : (1 / (Math.random() * 1.5 + 1.5)); // Spike between 1.5x-3x or dip to 1/3 - 1/1.5
        newVolume = Math.max(5000, Math.floor(newVolume * spikeFactor));
-       console.log(`Injecting volume spike/dip for ${symbol}: factor ${spikeFactor.toFixed(2)}`);
+       // console.log(`Injecting volume spike/dip for ${symbol}: factor ${spikeFactor.toFixed(2)}`);
    }
 
+  // console.log(`[Mock NSE] Fetched volume for ${symbol}: ${newVolume.toLocaleString('en-IN')}`);
 
-  previousVolumes[symbol] = newVolume; // Update cache
+  // Don't update previousVolumes here directly. Update it in the calling component (StockDashboard)
+  // after calculating the change percentage, to ensure the comparison uses the *actual* previous value.
+  // previousVolumes[symbol] = newVolume; // Update cache <- Moved to StockDashboard
 
   return {
     symbol: symbol,

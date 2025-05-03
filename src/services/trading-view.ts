@@ -1,7 +1,7 @@
 /**
- * Represents historical stock data.
+ * Represents historical stock data point.
  */
-export interface HistoricalStockData {
+export interface HistoricalStockDataPoint {
   /**
    * The stock ticker symbol.
    */
@@ -33,49 +33,73 @@ export interface HistoricalStockData {
 }
 
 /**
- * Asynchronously retrieves historical stock data for a given stock symbol from TradingView.
+ * Asynchronously retrieves historical stock data for a given stock symbol.
+ * Intended source: TradingView.
  *
- * @param symbol The stock symbol to retrieve data for.
- * @param from The start date for the historical data.
- * @param to The end date for the historical data.
- * @returns A promise that resolves to an array of HistoricalStockData objects.
+ * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
+ * @param from The start date for the historical data (inclusive).
+ * @param to The end date for the historical data (inclusive).
+ * @returns A promise that resolves to an array of HistoricalStockDataPoint objects.
  */
 export async function getHistoricalStockData(
   symbol: string,
   from: Date,
   to: Date
-): Promise<HistoricalStockData[]> {
-  // TODO: Implement this by calling a real TradingView API or scraping (respecting terms of service).
-  // Generating random historical data for demonstration purposes.
+): Promise<HistoricalStockDataPoint[]> {
+  // --- Mock Implementation ---
+  // TODO: Replace with actual TradingView API call or reliable scraping (respecting terms of service).
 
-  const data: HistoricalStockData[] = [];
+  const data: HistoricalStockDataPoint[] = [];
   let currentDate = new Date(from);
-  let lastClose = Math.random() * 1000 + 50; // Starting price
+  // Ensure time components are zeroed out for date comparison
+  currentDate.setHours(0, 0, 0, 0);
+  const endDate = new Date(to);
+  endDate.setHours(0, 0, 0, 0);
 
-  while (currentDate <= to) {
+  // Initial starting price typical for INR stocks
+  let lastClose = Math.random() * 3000 + 100; // Starting price between 100 and 3100 INR
+
+  console.log(`[Mock TradingView] Generating data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
+
+  while (currentDate <= endDate) {
+    // Simulate weekends (skip Saturday and Sunday)
+    const dayOfWeek = currentDate.getDay();
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+        currentDate.setDate(currentDate.getDate() + 1);
+        continue;
+    }
+
     const changeFactor = (Math.random() - 0.48) * 0.05; // Small daily change, slightly biased upwards
     const open = parseFloat((lastClose * (1 + (Math.random() - 0.5) * 0.01)).toFixed(2)); // Open near last close
     let close = parseFloat((lastClose * (1 + changeFactor)).toFixed(2));
-    close = Math.max(1, close); // Ensure price doesn't go below 1
+    close = Math.max(1, close); // Ensure price doesn't go below 1 INR
 
-    const high = parseFloat(Math.max(open, close * (1 + Math.random() * 0.02)).toFixed(2)); // High slightly above open/close
-    const low = parseFloat(Math.min(open, close * (1 - Math.random() * 0.02)).toFixed(2)); // Low slightly below open/close
+    // Ensure high >= max(open, close) and low <= min(open, close)
+    let high = Math.max(open, close);
+    high = parseFloat((high * (1 + Math.random() * 0.02)).toFixed(2)); // High slightly above max(open, close)
+
+    let low = Math.min(open, close);
+    low = parseFloat((low * (1 - Math.random() * 0.02)).toFixed(2)); // Low slightly below min(open, close)
+    low = Math.max(0.01, low); // Ensure low is positive
+
 
     const volume = Math.floor(Math.random() * 5000000 + 100000); // Random volume
 
     data.push({
       symbol: symbol,
-      date: new Date(currentDate),
-      open: Math.max(1, open), // Ensure positive
-      close: Math.max(1, close),
-      high: Math.max(1, high),
-      low: Math.max(1, low),
+      date: new Date(currentDate), // Store the specific date
+      open: Math.max(0.01, open), // Ensure positive
+      close: Math.max(0.01, close),
+      high: Math.max(0.01, high),
+      low: Math.max(0.01, low),
       volume: volume,
     });
 
     lastClose = close;
     currentDate.setDate(currentDate.getDate() + 1); // Move to the next day
   }
+
+   console.log(`[Mock TradingView] Generated ${data.length} data points for ${symbol}`);
 
   return data;
 }
