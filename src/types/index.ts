@@ -1,4 +1,5 @@
 
+
 /**
  * Represents real-time or latest fetched information for a stock.
  */
@@ -13,12 +14,23 @@ export interface StockInfo {
 
 /**
  * Represents a single point of historical stock data, typically daily.
- * Used by TradingView service and StockChart component.
+ * Used by TradingView service and StockChart component (for multi-day charts).
  */
 export interface HistoricalStockData {
   date: string; // Using string 'YYYY-MM-DD' for chart library compatibility
   price: number; // Closing price in INR for the chart
 }
+
+/**
+ * Represents a single point of historical intraday stock data (e.g., 5-minute).
+ * Used for 1-day charts.
+ */
+export interface IntradayStockData {
+  timestamp: string; // Using string like 'HH:mm' for chart display
+  fullTimestamp: Date; // Keep the full Date object for tooltips etc.
+  price: number; // Price in INR at that timestamp
+}
+
 
 /**
 * Represents the output structure of the AI stock price prediction flow.
@@ -29,7 +41,7 @@ export interface PredictionResult {
 }
 
 /**
- * Represents the full historical data point structure from the service.
+ * Represents the full historical data point structure from the service (daily).
  * Note: This differs from HistoricalStockData used by the chart.
  */
 export interface HistoricalStockDataPoint {
@@ -40,4 +52,13 @@ export interface HistoricalStockDataPoint {
   high: number;
   low: number;
   volume: number;
+}
+
+/**
+ * Represents the full intraday data point structure from the service.
+ */
+export interface IntradayStockDataPoint {
+ symbol: string;
+ timestamp: Date; // Full Date object
+ price: number; // Price in INR
 }

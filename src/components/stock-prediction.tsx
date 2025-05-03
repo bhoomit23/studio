@@ -20,7 +20,7 @@ export function StockPrediction({ symbol, prediction, isLoading, className }: St
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="text-primary" />
-          AI Price Prediction (Next 2 Months)
+          AI Price Prediction (Until May 2, 2025)
         </CardTitle>
         <CardDescription>
           {isLoading ? 'Loading forecast...' : `AI-powered forecast for ${symbol}.`}

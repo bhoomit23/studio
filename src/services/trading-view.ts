@@ -33,6 +33,16 @@ export interface HistoricalStockDataPoint {
 }
 
 /**
+* Represents a single point of intraday stock data.
+*/
+export interface IntradayStockDataPoint {
+ symbol: string;
+ timestamp: Date; // Full timestamp including time
+ price: number;
+}
+
+
+/**
  * Asynchronously retrieves historical stock data for a given stock symbol.
  * Intended source: TradingView.
  *
@@ -59,7 +69,7 @@ export async function getHistoricalStockData(
   // Initial starting price typical for INR stocks
   let lastClose = Math.random() * 3000 + 100; // Starting price between 100 and 3100 INR
 
-  console.log(`[Mock TradingView] Generating data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
+  console.log(`[Mock TradingView] Generating DAILY data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
 
   while (currentDate <= endDate) {
     // Simulate weekends (skip Saturday and Sunday)
@@ -99,7 +109,88 @@ export async function getHistoricalStockData(
     currentDate.setDate(currentDate.getDate() + 1); // Move to the next day
   }
 
-   console.log(`[Mock TradingView] Generated ${data.length} data points for ${symbol}`);
+   console.log(`[Mock TradingView] Generated ${data.length} daily data points for ${symbol}`);
+
+  return data;
+}
+
+
+/**
+ * Asynchronously retrieves historical intraday (e.g., 5-minute) stock data for a given stock symbol for the latest available trading day.
+ * Intended source: TradingView or similar.
+ *
+ * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
+ * @param latestPrice The most recent known price, used as a starting point for simulation.
+ * @returns A promise that resolves to an array of IntradayStockDataPoint objects.
+ */
+export async function getHistoricalIntradayStockData(
+  symbol: string,
+  latestPrice: number | null
+): Promise<IntradayStockDataPoint[]> {
+  // --- Mock Implementation ---
+  // TODO: Replace with actual API call or reliable scraping.
+
+  const data: IntradayStockDataPoint[] = [];
+  const now = new Date();
+  let tradingDay = new Date(now);
+
+  // Determine the most recent trading day (simple logic: if weekend/before market open, use previous day)
+  const dayOfWeek = now.getDay();
+  const hour = now.getHours();
+  if (dayOfWeek === 0) { // Sunday
+      tradingDay.setDate(now.getDate() - 2);
+  } else if (dayOfWeek === 6) { // Saturday
+      tradingDay.setDate(now.getDate() - 1);
+  } else if (hour < 9 || (hour === 9 && now.getMinutes() < 15)) { // Before market open (9:15 AM IST)
+      // If it's Monday before open, go back to Friday
+      tradingDay.setDate(now.getDate() - (dayOfWeek === 1 ? 3 : 1));
+  }
+  // Set time to market open for simulation start
+  tradingDay.setHours(9, 15, 0, 0);
+
+  // Use latestPrice as a base, or generate a random one if not available
+  let currentPrice = latestPrice ?? Math.random() * 3000 + 100;
+  const marketCloseHour = 15;
+  const marketCloseMinute = 30;
+
+  const endTime = new Date(tradingDay);
+  endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
+
+  console.log(`[Mock TradingView] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
+
+  let currentTime = new Date(tradingDay);
+
+  while (currentTime <= endTime) {
+      // Simulate price fluctuation every 5 minutes
+      const changeFactor = (Math.random() - 0.495) * 0.005; // Smaller intraday changes (+/- 0.25%)
+      currentPrice = currentPrice * (1 + changeFactor);
+      currentPrice = Math.max(1, currentPrice); // Ensure price > 0
+
+      data.push({
+          symbol: symbol,
+          timestamp: new Date(currentTime), // Store the specific timestamp
+          price: parseFloat(currentPrice.toFixed(2)),
+      });
+
+      // Increment time by 5 minutes
+      currentTime.setMinutes(currentTime.getMinutes() + 5);
+
+       // Don't generate data past current time if simulating today
+       if (tradingDay.toDateString() === now.toDateString() && currentTime > now) {
+           break;
+       }
+
+  }
+
+   console.log(`[Mock TradingView] Generated ${data.length} intraday data points for ${symbol}`);
+
+  // If no data was generated (e.g., called before market open), return empty
+  if (data.length === 0 && tradingDay.toDateString() === now.toDateString() && (hour < 9 || (hour === 9 && now.getMinutes() < 15))) {
+      console.log(`[Mock TradingView] Market not open yet for ${symbol}, returning no intraday data.`);
+  } else if (data.length === 0) {
+       console.log(`[Mock TradingView] No intraday data generated for ${symbol} on ${tradingDay.toDateString()} (could be holiday or issue).`);
+  }
+
 
   return data;
 }

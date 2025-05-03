@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect, useCallback } from 'react';
-import type { StockInfo, HistoricalStockData, PredictionResult } from '@/types';
+import type { StockInfo, HistoricalStockData, PredictionResult, IntradayStockData, IntradayStockDataPoint } from '@/types';
 import { StockChart } from '@/components/stock-chart';
 import { StockPrediction } from '@/components/stock-prediction';
 import { StockAlerts } from '@/components/stock-alerts';
@@ -13,9 +13,11 @@ import { useToast } from "@/hooks/use-toast";
 import { predictStockPrice } from '@/ai/flows/predict-stock-price';
 import { getStockData } from '@/services/money-control'; // Intended source: MoneyControl for real-time price
 import { getStockVolume } from '@/services/nse'; // Intended source: NSE for volume
-import { getHistoricalStockData as fetchHistoricalData } from '@/services/trading-view'; // Intended source: TradingView for historical data
+import { getHistoricalStockData as fetchHistoricalData, getHistoricalIntradayStockData } from '@/services/trading-view'; // Intended: TradingView for historical daily & intraday
 import { format } from 'date-fns';
 import { NIFTY_100_SYMBOLS } from '@/lib/nifty100'; // Import Nifty 100 symbols
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
 
 // Mock function for getting stock name - replace with actual API call if available
 // A real implementation might fetch this from an API or have a more comprehensive local map.
@@ -46,16 +48,20 @@ const getStockName = async (symbol: string): Promise<string> => {
 // Cache for volume comparison in alerts - simple implementation for demo
 let previousVolumes: Record<string, { volume: number | null, timestamp: Date | null }> = {};
 
+type ChartView = 'daily' | 'intraday';
+
 export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(NIFTY_100_SYMBOLS[0]);
   const [stockInfo, setStockInfo] = useState<StockInfo | null>(null);
-  const [historicalData, setHistoricalData] = useState<HistoricalStockData[]>([]);
+  const [historicalDailyData, setHistoricalDailyData] = useState<HistoricalStockData[]>([]);
+  const [historicalIntradayData, setHistoricalIntradayData] = useState<IntradayStockData[]>([]);
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [alerts, setAlerts] = useState<StockInfo[]>([]);
   const [isLoadingInfo, setIsLoadingInfo] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [isLoadingPrediction, setIsLoadingPrediction] = useState(false);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
+  const [activeChartView, setActiveChartView] = useState<ChartView>('daily');
   const { toast } = useToast();
 
   const fetchStockDetails = useCallback(async (symbol: string) => {
@@ -63,7 +69,8 @@ export function StockDashboard() {
     setIsLoadingChart(true);
     setIsLoadingPrediction(true);
     setStockInfo(null); // Clear previous data
-    setHistoricalData([]);
+    setHistoricalDailyData([]);
+    setHistoricalIntradayData([]);
     setPrediction(null);
 
     try {
@@ -72,14 +79,32 @@ export function StockDashboard() {
       yesterday.setDate(today.getDate() - 1);
       const twoYearsAgo = new Date(today.getFullYear() - 2, today.getMonth(), today.getDate());
 
-      // Fetch real-time price (MoneyControl), volume (NSE), name, historical data (TradingView), and prediction concurrently
-      const [priceData, volumeData, name, historical, predictionResult] = await Promise.all([
+      // Fetch real-time price (MoneyControl), volume (NSE), name, prediction concurrently
+      const [priceData, volumeData, name, predictionResult] = await Promise.all([
         getStockData(symbol), // Intended: MoneyControl
         getStockVolume(symbol), // Intended: NSE
         getStockName(symbol), // Mocked / Basic Formatting
-        fetchHistoricalData(symbol, twoYearsAgo, yesterday), // Intended: TradingView (data up to yesterday)
         predictStockPrice({ symbol }) // AI Prediction
       ]);
+
+       // Fetch historical data separately as they depend on each other or latest price
+       let dailyHistoricalPoints: HistoricalStockDataPoint[] = [];
+       let intradayHistoricalPoints: IntradayStockDataPoint[] = [];
+
+       try {
+           [dailyHistoricalPoints, intradayHistoricalPoints] = await Promise.all([
+               fetchHistoricalData(symbol, twoYearsAgo, yesterday), // Daily data (up to yesterday)
+               getHistoricalIntradayStockData(symbol, priceData.price) // Intraday data for today/last trading day
+           ]);
+       } catch (histError) {
+           console.error("Error fetching historical data:", histError);
+           toast({
+               title: "Warning",
+               description: `Could not fetch historical data for ${symbol}. Chart may be incomplete.`,
+               variant: "destructive", // Use default variant for non-critical errors
+           });
+       }
+
 
       const currentStockInfo: StockInfo = {
         symbol: symbol,
@@ -90,11 +115,19 @@ export function StockDashboard() {
       };
       setStockInfo(currentStockInfo);
 
-      const formattedHistoricalData = historical.map(d => ({
+      const formattedDailyData = dailyHistoricalPoints.map(d => ({
           date: d.date.toISOString().split('T')[0], // Format date as YYYY-MM-DD string
           price: d.close, // Use closing price for the chart
       }));
-      setHistoricalData(formattedHistoricalData);
+      setHistoricalDailyData(formattedDailyData);
+
+      const formattedIntradayData = intradayHistoricalPoints.map(d => ({
+            timestamp: format(d.timestamp, 'HH:mm'), // Format timestamp as HH:mm
+            fullTimestamp: d.timestamp, // Keep full date object
+            price: d.price,
+        }));
+       setHistoricalIntradayData(formattedIntradayData);
+
 
       setPrediction(predictionResult);
 
@@ -112,7 +145,8 @@ export function StockDashboard() {
         variant: "destructive",
       });
       setStockInfo(null);
-      setHistoricalData([]);
+      setHistoricalDailyData([]);
+      setHistoricalIntradayData([]);
       setPrediction(null);
     } finally {
       setIsLoadingInfo(false);
@@ -230,7 +264,69 @@ export function StockDashboard() {
 
   const handleStockChange = (value: string) => {
     setSelectedStockSymbol(value);
+    setActiveChartView('daily'); // Reset to daily view when stock changes
   };
+
+  const handleChartViewChange = (value: string) => {
+      setActiveChartView(value as ChartView);
+  }
+
+  const renderChart = () => {
+     if (isLoadingChart) {
+         return (
+             <Card className="shadow-md">
+               <CardHeader>
+                 <Skeleton className="h-6 w-40" />
+                 <Skeleton className="h-4 w-48 mt-1" />
+               </CardHeader>
+               <CardContent>
+                 <Skeleton className="h-[300px] w-full" />
+               </CardContent>
+             </Card>
+         );
+     }
+
+     if (activeChartView === 'daily') {
+         return historicalDailyData.length > 0 ? (
+             <StockChart
+                 symbol={selectedStockSymbol}
+                 data={historicalDailyData}
+                 chartType="daily"
+                 className="shadow-md"
+             />
+         ) : (
+             <Card className="shadow-md">
+               <CardHeader>
+                 <CardTitle>{selectedStockSymbol} - Historical Price</CardTitle>
+                 <CardDescription>Daily closing stock price over time.</CardDescription>
+               </CardHeader>
+               <CardContent className="h-[300px] flex items-center justify-center">
+                  <p className="text-muted-foreground">No historical daily data available.</p>
+               </CardContent>
+             </Card>
+         );
+     } else { // Intraday view
+         return historicalIntradayData.length > 0 ? (
+              <StockChart
+                  symbol={selectedStockSymbol}
+                  data={historicalIntradayData}
+                  chartType="intraday"
+                  className="shadow-md"
+              />
+          ) : (
+              <Card className="shadow-md">
+                <CardHeader>
+                  <CardTitle>{selectedStockSymbol} - Intraday Price</CardTitle>
+                  <CardDescription>Today's intraday stock price.</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px] flex items-center justify-center">
+                   <p className="text-muted-foreground">No intraday data available (market might be closed or data fetch failed).</p>
+                </CardContent>
+              </Card>
+          );
+     }
+  };
+
 
   return (
     <div className="container mx-auto p-4 md:p-6 lg:p-8 space-y-6">
@@ -285,29 +381,21 @@ export function StockDashboard() {
                </CardContent>
            </Card>
 
-          {isLoadingChart ? (
-            <Card className="shadow-md">
-              <CardHeader>
-                <Skeleton className="h-6 w-40" />
-                <Skeleton className="h-4 w-48 mt-1" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-[300px] w-full" />
-              </CardContent>
-            </Card>
-          ) : historicalData.length > 0 ? (
-            <StockChart symbol={selectedStockSymbol} data={historicalData} className="shadow-md"/>
-           ) : (
-            <Card className="shadow-md">
-              <CardHeader>
-                <CardTitle>{selectedStockSymbol} - Price History</CardTitle>
-                <CardDescription>Historical stock price over time.</CardDescription>
-              </CardHeader>
-              <CardContent className="h-[300px] flex items-center justify-center">
-                 <p className="text-muted-foreground">No historical data available.</p>
-              </CardContent>
-            </Card>
-          )}
+            {/* Chart Section with Tabs */}
+            <Tabs value={activeChartView} onValueChange={handleChartViewChange} className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-4">
+                <TabsTrigger value="daily">Daily Chart</TabsTrigger>
+                <TabsTrigger value="intraday">Intraday Chart</TabsTrigger>
+              </TabsList>
+              <TabsContent value="daily">
+                {activeChartView === 'daily' && renderChart()}
+              </TabsContent>
+              <TabsContent value="intraday">
+                {activeChartView === 'intraday' && renderChart()}
+              </TabsContent>
+            </Tabs>
+
+
         </div>
 
         {/* Sidebar Column */}
