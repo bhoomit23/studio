@@ -7,19 +7,25 @@
 
 import type { StockData } from '@/types';
 
-// IMPORTANT: These are placeholder API credentials.
+// IMPORTANT: These are placeholder API credentials provided by the user.
 // The current MOCK implementation DOES NOT use these keys.
 // Real implementation requires handling the full OAuth2 flow.
-const FYERS_APP_ID = '0ytpH7a'; // Placeholder Fyers App ID (API Key)
-const FYERS_SECRET_KEY = '72d8429f-331a-4ce3-9b3b-66758e3acf7b'; // Placeholder Fyers Secret Key
+const FYERS_APP_ID = 'SQrrvg8Z'; // User Provided Market API Key
+const FYERS_SECRET_KEY = '4689701a-bde5-465e-99a9-dddf265e9170'; // User Provided Market Secret Key
 const FYERS_REDIRECT_URI = 'http://localhost:9002'; // Adjust if your redirect URI is different
+
+// Additional potential credentials provided by the user (For potential real implementation)
+const FYERS_TRADING_API_KEY = '3lLCDbDZ'; // User Provided "Trading Key" (Purpose needs clarification for real API)
+const FYERS_TRADING_SECRET = '1474b0e9-ee51-499a-b200-f822d5e40d63'; // User Provided "Trading Secret"
+const FYERS_CLIENT_ID = 'PDRD1138'; // User Provided Client ID (Likely needed for OAuth/login)
+const FYERS_CLIENT_PASSWORD = '2314'; // User Provided Password (Handle securely, likely for OAuth/login)
 
 // --- Mock Implementation ---
 // This remains a mock as integrating a live WebSocket or API requires
 // complex authentication (OAuth2) and handling that's beyond a simple function.
 // A real implementation would involve:
-// 1. OAuth2 flow to get an access token.
-// 2. Using the access token to make API calls (e.g., quotes endpoint) or connect to WebSocket.
+// 1. OAuth2 flow using FYERS_APP_ID, FYERS_SECRET_KEY, FYERS_REDIRECT_URI, FYERS_CLIENT_ID, FYERS_CLIENT_PASSWORD to get an access token.
+// 2. Using the access token (and potentially FYERS_TRADING_API_KEY/SECRET) to make API calls or connect to WebSocket.
 // 3. Handling token expiry and refresh.
 // 4. Parsing API/WebSocket responses.
 
@@ -52,6 +58,7 @@ function simpleSymbolHash(symbol: string): number {
 export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   console.log(`[Mock Fyers API] Requesting price for symbol: ${symbol}`);
   // console.log(`[Mock Fyers API] Using Placeholder App ID: ${FYERS_APP_ID.substring(0, 4)}... (Not actually used)`);
+  // console.log(`[Mock Fyers API] Using Placeholder Client ID: ${FYERS_CLIENT_ID} (Not actually used)`);
 
   // --- Mock Data Generation ---
   // Validate symbol format roughly (Fyers uses EXCHANGE:SYMBOL-TYPE, e.g., NSE:SBIN-EQ)
@@ -64,17 +71,21 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   let basePrice;
   if (originalSymbol === 'ADANIGREEN.NS') {
     // Set a specific base for ADANIGREEN.NS closer to the expected value (~905)
-    basePrice = previousPrices[fyersSymbol] || 905 + (Math.random() - 0.5) * 20; // Start near 905 if not cached
+     basePrice = previousPrices[fyersSymbol] !== undefined ? previousPrices[fyersSymbol] : 905.00;
+     // Fluctuate around the target 905
+     const fluctuation = (Math.random() - 0.5) * 5; // +/- 2.5 INR around the last price or target
+     basePrice = Math.max(1, basePrice + fluctuation); // Apply fluctuation but keep above 1
   } else {
     // Use hash for other symbols
     basePrice = previousPrices[fyersSymbol] || simpleSymbolHash(fyersSymbol);
+     // Apply smaller fluctuation for other symbols
+     const fluctuationRange = 0.02; // +/- 1% for others
+     const changeFactor = (Math.random() - 0.5) * 2 * fluctuationRange;
+     basePrice = Math.max(1, basePrice * (1 + changeFactor)); // Ensure price is at least 1 INR
   }
 
-   // Apply smaller fluctuation for the specific stock, larger for others
-   const fluctuationRange = originalSymbol === 'ADANIGREEN.NS' ? 0.005 : 0.02; // +/- 0.25% for ADANIGREEN, +/- 1% for others
-   const changeFactor = (Math.random() - 0.5) * 2 * fluctuationRange;
-   let newPrice = basePrice * (1 + changeFactor);
-   newPrice = Math.max(1, newPrice); // Ensure price is at least 1 INR
+
+  const newPrice = basePrice; // Use the adjusted basePrice as the newPrice for this mock call
 
   previousPrices[fyersSymbol] = newPrice; // Update cache for next fetch simulation
 
@@ -95,13 +106,14 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
 
 /**
  * Placeholder function to simulate getting an access token.
- * In a real app, this would involve a full OAuth2 redirect flow.
+ * In a real app, this would involve a full OAuth2 redirect flow using the provided credentials.
  */
 async function getFyersAccessToken(): Promise<string> {
-  console.warn("[Mock Fyers API] Skipping OAuth2 flow. Returning mock token. Real implementation needed.");
+  console.warn("[Mock Fyers API] Skipping OAuth2 flow. Returning mock token. Real implementation needed using provided credentials.");
   // TODO: Implement the actual Fyers OAuth2 authentication flow.
   // This involves redirecting the user to Fyers login, handling the callback,
-  // and exchanging the auth code for an access token using FYERS_APP_ID and FYERS_SECRET_KEY.
+  // and exchanging the auth code for an access token using FYERS_APP_ID, FYERS_SECRET_KEY,
+  // FYERS_CLIENT_ID, FYERS_CLIENT_PASSWORD, and FYERS_REDIRECT_URI.
   return `mock_access_token_${Date.now()}`;
 }
 
@@ -112,7 +124,8 @@ async function fetchQuoteFromFyers(accessToken: string, symbol: string): Promise
   try {
     const response = await fetch(quoteUrl, {
       headers: {
-        'Authorization': `${FYERS_APP_ID}:${accessToken}`, // Format specific to Fyers API
+        // Fyers usually requires App ID and Token in Authorization header, format might vary. Check docs.
+        'Authorization': `${FYERS_APP_ID}:${accessToken}`, // Example Format - VERIFY WITH FYERS DOCS
         'Content-Type': 'application/json'
       }
     });

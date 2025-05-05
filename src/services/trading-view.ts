@@ -5,8 +5,8 @@
  */
 
 // IMPORTANT: Replace with your actual API credentials for HISTORICAL data
-const HISTORICAL_API_KEY = 'yUDBKoAr'; // API Key for historical data source
-const HISTORICAL_SECRET_KEY = '8231666c-1e61-4904-8b7c-f3e488cb7a0d'; // Secret Key for historical data source
+const HISTORICAL_API_KEY = 'RsrL4HyT'; // User Provided API Key for historical data source
+const HISTORICAL_SECRET_KEY = 'a113ebe8-eccf-4493-8de7-4806cb74da17'; // User Provided Secret Key for historical data source
 // These keys are placeholders for a potential real implementation.
 // The current mock functions do not use these keys.
 
@@ -80,9 +80,14 @@ export async function getHistoricalStockData(
 
   // Initial starting price typical for INR stocks
   let lastClose = Math.random() * 3000 + 100; // Starting price between 100 and 3100 INR
+  // Specific start for Adani Green for more realistic daily changes in mock
+  if (symbol === 'ADANIGREEN.NS') {
+    lastClose = 900 + Math.random() * 100; // Start around 900-1000 for daily mock
+  }
+
 
   console.log(`[Mock Historical API] Generating DAILY data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
-  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}...`); // Avoid logging keys
+  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}... (Not actually used)`);
 
   while (currentDate <= endDate) {
     // Simulate weekends (skip Saturday and Sunday)
@@ -163,6 +168,13 @@ export async function getHistoricalIntradayStockData(
 
   // Use latestPrice as a base, or generate a random one if not available
   let currentPrice = latestPrice ?? Math.random() * 3000 + 100;
+  if (symbol === 'ADANIGREEN.NS' && latestPrice === null) {
+      currentPrice = 905.00; // Start intraday mock near target if no latest price provided
+  } else if (symbol === 'ADANIGREEN.NS' && latestPrice !== null) {
+      currentPrice = latestPrice; // Use the provided price for Adani Green
+  }
+
+
   const marketCloseHour = 15;
   const marketCloseMinute = 30;
 
@@ -170,14 +182,16 @@ export async function getHistoricalIntradayStockData(
   endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
 
   console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
-  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}...`); // Avoid logging keys
+  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}... (Not actually used)`);
 
 
   let currentTime = new Date(tradingDay);
 
   while (currentTime <= endTime) {
       // Simulate price fluctuation every 5 minutes
-      const changeFactor = (Math.random() - 0.495) * 0.005; // Smaller intraday changes (+/- 0.25%)
+      // Make intraday fluctuations smaller, especially for the specific stock
+      const fluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.001 : 0.005; // Smaller: +/- 0.05% vs +/- 0.25%
+      const changeFactor = (Math.random() - 0.495) * 2 * fluctuationSize;
       currentPrice = currentPrice * (1 + changeFactor);
       currentPrice = Math.max(1, currentPrice); // Ensure price > 0
 
