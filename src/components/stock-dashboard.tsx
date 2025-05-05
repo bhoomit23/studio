@@ -55,11 +55,11 @@ const getStockName = async (symbol: string): Promise<string> => {
 
 
 // Cache for volume comparison in alerts - simple implementation for demo
-let previousVolumes: Record<string, { volume: number | null, timestamp: Date | null }> = {};
+const previousVolumes: Record<string, { volume: number | null, timestamp: Date | null }> = {};
 
 type ChartView = 'daily' | 'intraday';
 
-const UPDATE_INTERVAL_MS = 5000; // Update every 5 seconds (more realistic than 1 second)
+const UPDATE_INTERVAL_MS = 5000; // Update every 5 seconds
 
 export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(NIFTY_100_SYMBOLS[0]);
@@ -76,48 +76,74 @@ export function StockDashboard() {
   const [stockOptions, setStockOptions] = useState<ComboboxOption[]>([]);
   const { toast } = useToast();
   const priceUpdateIntervalRef = useRef<NodeJS.Timeout | null>(null); // Ref to store interval ID
+  const alertCheckIntervalRef = useRef<NodeJS.Timeout | null>(null); // Ref for alert interval
 
+  // --- Data Fetching Callbacks ---
 
-  // Generate options for Combobox
-  useEffect(() => {
-    const generateOptions = async () => {
-        const options = await Promise.all(
-            NIFTY_100_SYMBOLS.map(async (symbol) => ({
-                value: symbol,
-                label: `${symbol.replace('.NS', '')} (${await getStockName(symbol)})`, // Show symbol and name
-            }))
-        );
-        // Sort options alphabetically by label (the displayed text)
-        options.sort((a, b) => a.label.localeCompare(b.label));
-        setStockOptions(options);
-    };
-    generateOptions();
-  }, []);
+  // Fetches only current price and volume for interval updates
+  const fetchCurrentPriceAndVolume = useCallback(async (symbol: string) => {
+    if (!symbol) return;
+    // console.log(`[Interval] Fetching update for ${symbol} at ${new Date().toLocaleTimeString()}`);
+    try {
+        const [priceData, volumeData] = await Promise.all([
+            getAngelOneStockPrice(symbol),
+            getStockVolume(symbol)
+        ]);
 
+        // console.log(`[Interval] Fetched price: ${priceData.price}, volume: ${volumeData.volume} for ${symbol}`);
 
+        setStockInfo(prevInfo => {
+            // Only update if the symbol matches the currently selected one
+            if (prevInfo && prevInfo.symbol === symbol) {
+                // console.log(`[Interval] Updating state for ${symbol}`);
+                // Update volume cache *before* setting state for next alert calculation
+                if (volumeData.volume !== null && volumeData.timestamp !== null) {
+                    previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
+                }
+                return {
+                    ...prevInfo,
+                    price: priceData.price,
+                    volume: volumeData.volume,
+                    timestamp: priceData.timestamp,
+                };
+            }
+            // console.log(`[Interval] Symbol mismatch or no prevInfo. Current: ${symbol}, Prev: ${prevInfo?.symbol}`);
+            return prevInfo; // Otherwise, keep the previous state
+        });
+
+    } catch (error) {
+        // Avoid spamming toasts for background updates, just log
+        console.error(`[Interval] Error fetching price/volume update for ${symbol}:`, error);
+        // Optionally stop interval on persistent errors?
+    }
+  }, []); // No dependencies, uses passed symbol
+
+  // Fetches all details for a newly selected stock
   const fetchStockDetails = useCallback(async (symbol: string) => {
     setIsLoadingInfo(true);
     setIsLoadingChart(true);
     setIsLoadingPrediction(true);
-    setStockInfo(null); // Clear previous data
+    setStockInfo(null);
     setHistoricalDailyData([]);
     setHistoricalIntradayData([]);
     setPrediction(null);
 
-    // Clear any existing price update interval
+    // Clear existing price update interval before starting new fetch
     if (priceUpdateIntervalRef.current) {
-        clearInterval(priceUpdateIntervalRef.current);
-        priceUpdateIntervalRef.current = null;
+      console.log(`[Fetch Details] Clearing existing price interval for ${selectedStockSymbol}`);
+      clearInterval(priceUpdateIntervalRef.current);
+      priceUpdateIntervalRef.current = null;
     }
 
-
     if (!symbol) {
-       toast({ title: "Info", description: "Please select a stock." });
-       setIsLoadingInfo(false);
-       setIsLoadingChart(false);
-       setIsLoadingPrediction(false);
-       return;
-     }
+      toast({ title: "Info", description: "Please select a stock." });
+      setIsLoadingInfo(false);
+      setIsLoadingChart(false);
+      setIsLoadingPrediction(false);
+      return;
+    }
+
+    console.log(`[Fetch Details] Fetching all details for ${symbol}...`);
 
     try {
       const today = new Date();
@@ -125,84 +151,75 @@ export function StockDashboard() {
       yesterday.setDate(today.getDate() - 1);
       const twoYearsAgo = new Date(today.getFullYear() - 2, today.getMonth(), today.getDate());
 
-       // Fetch initial price, volume, name, prediction concurrently
-       const [priceData, volumeData, name, predictionResult] = await Promise.all([
-         getAngelOneStockPrice(symbol), // Using Angel One mock for price
-         getStockVolume(symbol), // Intended: NSE (Currently Mock)
-         getStockName(symbol), // Async fetch/format
-         predictStockPrice({ symbol }) // AI Prediction
-       ]);
+      // Fetch initial price, volume, name, prediction concurrently
+      const [priceData, volumeData, name, predictionResult] = await Promise.all([
+        getAngelOneStockPrice(symbol),
+        getStockVolume(symbol),
+        getStockName(symbol),
+        predictStockPrice({ symbol })
+      ]);
 
-       // Fetch historical data separately
-       let dailyHistoricalPoints: HistoricalStockDataPoint[] = [];
-       let intradayHistoricalPoints: IntradayStockDataPoint[] = [];
-
-       try {
-           const latestPriceForIntraday = priceData.price;
-           [dailyHistoricalPoints, intradayHistoricalPoints] = await Promise.all([
-               fetchHistoricalData(symbol, twoYearsAgo, yesterday), // Daily data (Mock)
-               getHistoricalIntradayStockData(symbol, latestPriceForIntraday) // Intraday data (Mock)
-           ]);
-       } catch (histError) {
-           console.error("Error fetching historical data:", histError);
-           toast({
-               title: "Warning",
-               description: `Could not fetch historical data for ${symbol}. Chart may be incomplete.`,
-               variant: "default",
-           });
-       }
-
+      // Fetch historical data separately
+      let dailyHistoricalPoints: HistoricalStockDataPoint[] = [];
+      let intradayHistoricalPoints: IntradayStockDataPoint[] = [];
+      try {
+        const latestPriceForIntraday = priceData.price;
+        [dailyHistoricalPoints, intradayHistoricalPoints] = await Promise.all([
+          fetchHistoricalData(symbol, twoYearsAgo, yesterday),
+          getHistoricalIntradayStockData(symbol, latestPriceForIntraday)
+        ]);
+      } catch (histError) {
+        console.error(`[Fetch Details] Error fetching historical data for ${symbol}:`, histError);
+        toast({
+          title: "Warning",
+          description: `Could not fetch historical data for ${symbol}. Chart may be incomplete.`,
+          variant: "default",
+        });
+      }
 
       const currentStockInfo: StockInfo = {
         symbol: symbol,
         name: name,
         price: priceData.price,
         volume: volumeData.volume,
-        timestamp: priceData.timestamp, // Use price timestamp as reference
+        timestamp: priceData.timestamp,
       };
       setStockInfo(currentStockInfo);
 
       const formattedDailyData = dailyHistoricalPoints.map(d => ({
-          date: d.date.toISOString().split('T')[0], // Format date as YYYY-MM-DD string
-          price: d.close, // Use closing price for the chart
+        date: d.date.toISOString().split('T')[0],
+        price: d.close,
       }));
       setHistoricalDailyData(formattedDailyData);
 
       const formattedIntradayData = intradayHistoricalPoints.map(d => ({
-            timestamp: format(d.timestamp, 'HH:mm'), // Format timestamp as HH:mm
-            fullTimestamp: d.timestamp, // Keep full date object
-            price: d.price,
-        }));
-       setHistoricalIntradayData(formattedIntradayData);
-
+        timestamp: format(d.timestamp, 'HH:mm'),
+        fullTimestamp: d.timestamp,
+        price: d.price,
+      }));
+      setHistoricalIntradayData(formattedIntradayData);
 
       setPrediction(predictionResult);
 
-      // Update volume cache for the selected stock when details are fetched
-       if (volumeData.volume !== null && volumeData.timestamp !== null) {
-           previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-       }
-
-
-      // Start the price update interval *after* initial fetch completes
-      if (symbol) {
-          priceUpdateIntervalRef.current = setInterval(() => {
-              fetchCurrentPriceAndVolume(symbol);
-          }, UPDATE_INTERVAL_MS);
+      // Update volume cache for alerts baseline
+      if (volumeData.volume !== null && volumeData.timestamp !== null) {
+        previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
       }
 
+      console.log(`[Fetch Details] Successfully fetched details for ${symbol}. Price: ${priceData.price}, Volume: ${volumeData.volume}`);
 
     } catch (error) {
-      console.error("Error fetching stock details:", error);
-       let errorMessage = `Failed to fetch data for ${symbol}. Please try again.`;
-       if (error instanceof Error) {
-           errorMessage += ` Details: ${error.message}`;
-       }
+      console.error(`[Fetch Details] Error fetching stock details for ${symbol}:`, error);
+      let errorMessage = `Failed to fetch data for ${symbol}. Please try again.`;
+      if (error instanceof Error) {
+        errorMessage += ` Details: ${error.message}`;
+      }
       toast({
         title: "Error",
         description: errorMessage,
         variant: "destructive",
       });
+      // Ensure state is cleared on error
       setStockInfo(null);
       setHistoricalDailyData([]);
       setHistoricalIntradayData([]);
@@ -211,195 +228,199 @@ export function StockDashboard() {
       setIsLoadingInfo(false);
       setIsLoadingChart(false);
       setIsLoadingPrediction(false);
-    }
-  }, [toast]); // Removed fetchCurrentPriceAndVolume from dependencies here
 
-
-   // Function to fetch only current price and volume
-   const fetchCurrentPriceAndVolume = useCallback(async (symbol: string) => {
-       if (!symbol) return; // Don't fetch if no symbol is selected
-       // console.log(`Fetching update for ${symbol}...`);
-       try {
-           // Fetch only price and volume
-           const [priceData, volumeData] = await Promise.all([
-               getAngelOneStockPrice(symbol),
-               getStockVolume(symbol)
-           ]);
-
-           // Update the state, preserving the name and symbol
-           setStockInfo(prevInfo => {
-               // Only update if the fetched data is for the currently selected stock
-               if (prevInfo && prevInfo.symbol === symbol) {
-                   return {
-                       ...prevInfo,
-                       price: priceData.price,
-                       volume: volumeData.volume,
-                       timestamp: priceData.timestamp, // Update timestamp as well
-                   };
-               }
-               return prevInfo; // Otherwise, keep the previous state
-           });
-
-           // Update volume cache immediately after fetching for interval updates
-           if (volumeData.volume !== null && volumeData.timestamp !== null) {
-                previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-            }
-
-       } catch (error) {
-           // Don't show toast for every background update failure, just log it
-           console.error(`Error fetching price/volume update for ${symbol}:`, error);
+      // Start the price update interval *after* all initial fetching is done (success or fail)
+      // Ensure we only start if a symbol is still selected
+       if (symbol && selectedStockSymbol === symbol) { // Check if the symbol hasn't changed again rapidly
+           console.log(`[Fetch Details] Starting price update interval for ${symbol}`);
+           // Clear just in case it wasn't cleared properly before
+           if (priceUpdateIntervalRef.current) {
+               clearInterval(priceUpdateIntervalRef.current);
+           }
+           priceUpdateIntervalRef.current = setInterval(() => {
+               // Pass the symbol that this interval is for
+               fetchCurrentPriceAndVolume(symbol);
+           }, UPDATE_INTERVAL_MS);
+       } else {
+            console.log(`[Fetch Details] Symbol changed during fetch or no symbol selected. Not starting interval.`);
+            // Ensure interval is cleared if symbol is now empty
+            if (priceUpdateIntervalRef.current) {
+                 clearInterval(priceUpdateIntervalRef.current);
+                 priceUpdateIntervalRef.current = null;
+             }
        }
-   }, []); // No dependencies needed as it uses the passed symbol
+    }
+  }, [toast, fetchCurrentPriceAndVolume, selectedStockSymbol]); // Add fetchCurrentPriceAndVolume and selectedStockSymbol
 
-
+  // Checks volume changes for Nifty 100 alerts
   const checkVolumeAlerts = useCallback(async () => {
-     setIsLoadingAlerts(true);
-     let currentAlerts: StockInfo[] = [];
+    setIsLoadingAlerts(true);
+    // console.log(`[Alerts] Checking volume alerts at ${new Date().toLocaleTimeString()}`);
+    let currentAlerts: StockInfo[] = [];
 
-     try {
-         // Fetch volume for all Nifty 100 stocks
-         const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
-             try {
-                  // Skip fetching name here, it's fetched when needed for display/tooltip
-                 const volumeData = await getStockVolume(symbol); // Intended: NSE (Currently Mock)
+    try {
+      const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
+        try {
+          const volumeData = await getStockVolume(symbol);
+          const previousData = previousVolumes[symbol] || { volume: null, timestamp: null };
+          let volumeChangePercent: number | undefined = undefined;
 
-                 const previousData = previousVolumes[symbol] || { volume: null, timestamp: null };
-                 let volumeChangePercent: number | undefined = undefined;
+          if (previousData.volume !== null && volumeData.volume !== null && previousData.volume !== 0 && volumeData.volume !== previousData.volume) {
+            volumeChangePercent = ((volumeData.volume - previousData.volume) / previousData.volume) * 100;
+          }
 
-                 // Calculate percentage change if previous volume exists, is different, and non-zero
-                 if (previousData.volume !== null && volumeData.volume !== null && previousData.volume !== 0 && previousData.volume !== volumeData.volume) {
-                      volumeChangePercent = ((volumeData.volume - previousData.volume) / previousData.volume) * 100;
-                  }
+          // Important: Do NOT update previousVolumes here for alerts.
+          // The price/volume interval updates it. Alerts compare against the last known volume.
 
-                 // Update volume cache for the next comparison
-                 // Only update if new data is valid
-                 // This update should happen here *for alerts*, separate from the interval update
-                  if (volumeData.volume !== null && volumeData.timestamp !== null) {
-                      // For alerts, compare against the last *alert check's* volume
-                      // Let's rename the cache to reflect this purpose:
-                      // (Assuming `previousVolumes` is used globally for now)
-                      // This logic needs refinement if `previousVolumes` is shared strictly
-                      // between interval updates and alert checks.
-                      // For simplicity now, let alert check also update the global cache.
-                       previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-                  }
+          return {
+            symbol: symbol,
+            name: '', // Fetch name on demand later
+            price: null,
+            volume: volumeData.volume,
+            timestamp: volumeData.timestamp,
+            volumeChangePercent: volumeChangePercent,
+          };
+        } catch (error) {
+          // console.error(`[Alerts] Error fetching volume for ${symbol}:`, error);
+          return null;
+        }
+      });
 
+      const results = await Promise.all(alertPromises);
+      const validResults = results.filter((alert): alert is StockInfo => alert !== null);
 
-                 return {
-                     symbol: symbol,
-                     name: '', // Fetch name on demand in the alert component
-                     price: null, // Not needed for volume alerts
-                     volume: volumeData.volume, // Current volume
-                     timestamp: volumeData.timestamp,
-                     volumeChangePercent: volumeChangePercent, // Change *since last check*
-                 };
-             } catch (error) {
-                 // Don't flood console for alerts check, maybe log selectively
-                 // console.error(`Error fetching volume for alert check (${symbol}):`, error);
-                 return null; // Handle error for individual stock
-             }
-         });
+      const significantChangeThreshold = 50; // > 50% change
+      let filteredAlerts = validResults.filter(
+        alert => alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold
+      );
 
-         const results = await Promise.all(alertPromises);
-         const validResults = results.filter((alert): alert is StockInfo => alert !== null); // Filter out nulls
+      // Fetch names only for the filtered alerts
+      const alertsWithNamesPromises = filteredAlerts.map(async (alert) => {
+        try {
+          const name = await getStockName(alert.symbol);
+          return { ...alert, name: name };
+        } catch {
+          return { ...alert, name: alert.symbol.replace('.NS', '') }; // Fallback name
+        }
+      });
+      currentAlerts = await Promise.all(alertsWithNamesPromises);
 
-         // Filter for significant changes
-         const significantChangeThreshold = 50; // Alert if volume change > 50%
-         let filteredAlerts = validResults.filter(
-           alert => alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold
-         );
+      // Sort alerts by absolute change % descending
+      currentAlerts.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
 
-         // Fetch names only for the filtered alerts
-         const alertsWithNamesPromises = filteredAlerts.map(async (alert) => {
-             try {
-                 const name = await getStockName(alert.symbol);
-                 return { ...alert, name: name };
-             } catch {
-                 return { ...alert, name: alert.symbol.replace('.NS', '') }; // Fallback name
-             }
-         });
+      setAlerts(currentAlerts);
+      // console.log(`[Alerts] Found ${currentAlerts.length} alerts.`);
 
-         currentAlerts = await Promise.all(alertsWithNamesPromises);
+    } catch (error) {
+      console.error("[Alerts] Error checking volume alerts:", error);
+    } finally {
+      setIsLoadingAlerts(false);
+    }
+  }, []); // No dependencies needed
 
+  // --- Effects ---
 
-         // Sort alerts by absolute change percentage descending
-         currentAlerts.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
-
-
-         setAlerts(currentAlerts);
-
-     } catch (error) {
-         console.error("Error checking volume alerts:", error);
-     } finally {
-       setIsLoadingAlerts(false);
-     }
- }, []); // Removed toast dependency as we avoid showing toasts for background errors
-
-
+  // Fetch stock details when selectedStockSymbol changes
   useEffect(() => {
     if (selectedStockSymbol) {
-        fetchStockDetails(selectedStockSymbol);
+      fetchStockDetails(selectedStockSymbol);
+    } else {
+      // Clear data and interval if no stock is selected
+      setStockInfo(null);
+      setHistoricalDailyData([]);
+      setHistoricalIntradayData([]);
+      setPrediction(null);
+      if (priceUpdateIntervalRef.current) {
+        console.log("[Effect] No symbol selected, clearing price interval.");
+        clearInterval(priceUpdateIntervalRef.current);
+        priceUpdateIntervalRef.current = null;
+      }
     }
-     // Fetch initial volume data for comparison baseline when component mounts
-     const fetchInitialVolumes = async () => {
-         await Promise.all(NIFTY_100_SYMBOLS.map(async (symbol) => {
-             try {
-                 const volumeData = await getStockVolume(symbol);
-                 if (volumeData.volume !== null && volumeData.timestamp !== null) {
-                    previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-                 }
-             } catch { /* ignore errors on initial fetch */ }
-         }));
-         // Run alerts check after initial volumes are potentially populated
-         checkVolumeAlerts();
-     };
-     fetchInitialVolumes();
 
-    // Cleanup interval on component unmount or when symbol changes
+    // Cleanup function for when the symbol changes *before* the next effect runs
     return () => {
-        if (priceUpdateIntervalRef.current) {
-            clearInterval(priceUpdateIntervalRef.current);
-            priceUpdateIntervalRef.current = null;
-        }
+      if (priceUpdateIntervalRef.current) {
+        console.log(`[Effect Cleanup] Clearing price interval for previous symbol ${selectedStockSymbol}`);
+        clearInterval(priceUpdateIntervalRef.current);
+        priceUpdateIntervalRef.current = null;
+      }
     };
-  }, [selectedStockSymbol, fetchStockDetails, checkVolumeAlerts]); // Add checkVolumeAlerts dependency
+  }, [selectedStockSymbol, fetchStockDetails]);
 
-
+  // Fetch initial Nifty 100 volumes for alert baseline & set up alert interval
   useEffect(() => {
-     // Interval for checking alerts
-     const alertIntervalId = setInterval(checkVolumeAlerts, 60000 * 5); // Check every 5 minutes
-     return () => clearInterval(alertIntervalId); // Cleanup alert interval on component unmount
-   }, [checkVolumeAlerts]); // Run checkVolumeAlerts periodically
+    const fetchInitialVolumes = async () => {
+        console.log("[Alerts Effect] Fetching initial volumes for alert baseline...");
+        await Promise.all(NIFTY_100_SYMBOLS.map(async (symbol) => {
+            try {
+                const volumeData = await getStockVolume(symbol);
+                if (volumeData.volume !== null && volumeData.timestamp !== null) {
+                   previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
+                }
+            } catch { /* ignore errors on initial fetch */ }
+        }));
+        console.log("[Alerts Effect] Initial volumes fetched. Running first alert check.");
+        checkVolumeAlerts(); // Run check once after initial load
+    };
+    fetchInitialVolumes();
 
+    // Set up the alert checking interval
+    console.log("[Alerts Effect] Setting up alert check interval.");
+    if (alertCheckIntervalRef.current) {
+        clearInterval(alertCheckIntervalRef.current); // Clear previous if any
+    }
+    alertCheckIntervalRef.current = setInterval(checkVolumeAlerts, 60000 * 5); // Check every 5 minutes
+
+    // Cleanup alert interval on component unmount
+    return () => {
+      if (alertCheckIntervalRef.current) {
+        console.log("[Alerts Effect Cleanup] Clearing alert check interval.");
+        clearInterval(alertCheckIntervalRef.current);
+        alertCheckIntervalRef.current = null;
+      }
+    };
+  }, [checkVolumeAlerts]); // Rerun if checkVolumeAlerts changes (it shouldn't due to useCallback)
+
+  // Generate options for Combobox
+   useEffect(() => {
+       const generateOptions = async () => {
+           const options = await Promise.all(
+               NIFTY_100_SYMBOLS.map(async (symbol) => ({
+                   value: symbol,
+                   label: `${symbol.replace('.NS', '')} (${await getStockName(symbol)})`,
+               }))
+           );
+           options.sort((a, b) => a.label.localeCompare(b.label));
+           setStockOptions(options);
+       };
+       generateOptions();
+   }, []);
+
+
+  // --- Event Handlers ---
 
   const handleStockChange = (value: string) => {
-     // Check if the value is a valid symbol before setting
-     if (NIFTY_100_SYMBOLS.includes(value)) {
-         setSelectedStockSymbol(value);
-         setActiveChartView('daily'); // Reset to daily view when stock changes
-         // fetchStockDetails will be called by the useEffect watching selectedStockSymbol
-     } else if (value === "") {
-         // Handle case where combobox is cleared
-         setSelectedStockSymbol("");
-         setStockInfo(null);
-         setHistoricalDailyData([]);
-         setHistoricalIntradayData([]);
-         setPrediction(null);
-         // Clear interval if stock is deselected
-         if (priceUpdateIntervalRef.current) {
-             clearInterval(priceUpdateIntervalRef.current);
-             priceUpdateIntervalRef.current = null;
-         }
-     }
-      // Do nothing if the value isn't a valid symbol (e.g., during search typing)
+    if (NIFTY_100_SYMBOLS.includes(value)) {
+        if (value !== selectedStockSymbol) {
+            console.log(`[Handler] Stock changed to: ${value}`);
+            setSelectedStockSymbol(value);
+            setActiveChartView('daily'); // Reset view
+            // fetchStockDetails is triggered by the useEffect watching selectedStockSymbol
+        }
+    } else if (value === "") {
+        console.log(`[Handler] Stock selection cleared.`);
+        setSelectedStockSymbol("");
+        // useEffect will handle cleanup and state reset
+    }
   };
 
   const handleChartViewChange = (value: string) => {
       setActiveChartView(value as ChartView);
   }
 
+  // --- Rendering Logic ---
+
   const renderChart = () => {
-     // Use isLoadingChart state for the chart skeleton
      if (isLoadingChart) {
          return (
              <Card className="shadow-md">
@@ -430,7 +451,6 @@ export function StockDashboard() {
      const symbolWithoutNS = selectedStockSymbol.replace('.NS','');
 
      if (activeChartView === 'daily') {
-         // Use isLoadingChart for daily chart loading state as well
          return historicalDailyData.length > 0 ? (
              <StockChart
                  symbol={symbolWithoutNS}
@@ -450,7 +470,6 @@ export function StockDashboard() {
              </Card>
          );
      } else { // Intraday view
-         // Use isLoadingChart for intraday chart loading state
          return historicalIntradayData.length > 0 ? (
               <StockChart
                   symbol={symbolWithoutNS}
@@ -472,9 +491,7 @@ export function StockDashboard() {
      }
   };
 
-  // Determine if initial load is happening (for skeleton display in info card)
-  const isInitialLoading = isLoadingInfo && !stockInfo;
-
+  const isInitialLoading = isLoadingInfo && !stockInfo && !!selectedStockSymbol; // Loading only if symbol selected but no info yet
   const displayedStockName = stockInfo?.name || (selectedStockSymbol ? selectedStockSymbol.replace('.NS', '') : "Select Stock");
   const displayedStockSymbol = selectedStockSymbol ? selectedStockSymbol.replace('.NS', '') : "";
 
@@ -484,7 +501,6 @@ export function StockDashboard() {
       <header className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
         <h1 className="text-3xl font-bold text-primary">StockVision Dashboard</h1>
          <div className="w-full md:w-auto">
-           {/* Replace Select with Combobox */}
            <Combobox
              options={stockOptions}
              value={selectedStockSymbol}
@@ -492,8 +508,8 @@ export function StockDashboard() {
              placeholder="Search or select stock..."
              searchPlaceholder="Search stock name/symbol..."
              emptyText="No matching stock found."
-             className="w-full md:w-[280px] bg-card shadow-sm" // Adjust width as needed
-             popoverClassName="w-[--radix-popover-trigger-width]" // Make popover same width as trigger
+             className="w-full md:w-[280px] bg-card shadow-sm"
+             popoverClassName="w-[--radix-popover-trigger-width]"
            />
          </div>
       </header>
@@ -515,24 +531,22 @@ export function StockDashboard() {
                <CardContent className="grid grid-cols-2 gap-4 text-sm">
                    <div>
                        <p className="text-muted-foreground">Price (INR)</p>
-                       {/* Show skeleton only on initial load */}
                        {isInitialLoading ? <Skeleton className="h-6 w-20 mt-1" /> :
-                           selectedStockSymbol ?
+                           selectedStockSymbol && stockInfo ?
                             <p className="font-semibold text-lg text-primary">
-                                {stockInfo?.price !== null && stockInfo?.price !== undefined ? `₹${stockInfo.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}
+                                {stockInfo.price !== null && stockInfo.price !== undefined ? `₹${stockInfo.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}
                             </p>
-                           : <p className="font-semibold text-lg text-muted-foreground">-</p>
+                           : <p className="font-semibold text-lg text-muted-foreground">{selectedStockSymbol ? 'N/A' : '-'}</p>
                        }
                    </div>
                    <div>
                        <p className="text-muted-foreground">Volume</p>
-                        {/* Show skeleton only on initial load */}
-                       {isInitialLoading ? <Skeleton className="h-6 w-24 mt-1" /> :
-                          selectedStockSymbol ?
+                        {isInitialLoading ? <Skeleton className="h-6 w-24 mt-1" /> :
+                          selectedStockSymbol && stockInfo ?
                            <p className="font-semibold text-lg">
-                               {stockInfo?.volume !== null && stockInfo?.volume !== undefined ? stockInfo.volume.toLocaleString('en-IN') : 'N/A'}
+                               {stockInfo.volume !== null && stockInfo.volume !== undefined ? stockInfo.volume.toLocaleString('en-IN') : 'N/A'}
                            </p>
-                           : <p className="font-semibold text-lg text-muted-foreground">-</p>
+                           : <p className="font-semibold text-lg text-muted-foreground">{selectedStockSymbol ? 'N/A' : '-'}</p>
                        }
                    </div>
                </CardContent>
@@ -541,20 +555,16 @@ export function StockDashboard() {
             {/* Chart Section with Tabs */}
             <Tabs value={activeChartView} onValueChange={handleChartViewChange} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-4">
-                <TabsTrigger value="daily" disabled={!selectedStockSymbol}>Daily Chart</TabsTrigger>
-                <TabsTrigger value="intraday" disabled={!selectedStockSymbol}>Intraday Chart</TabsTrigger>
+                <TabsTrigger value="daily" disabled={!selectedStockSymbol || isLoadingChart}>Daily Chart</TabsTrigger>
+                <TabsTrigger value="intraday" disabled={!selectedStockSymbol || isLoadingChart}>Intraday Chart</TabsTrigger>
               </TabsList>
               <TabsContent value="daily">
-                {/* Conditionally render based on active tab to avoid rendering both */}
                 {activeChartView === 'daily' && renderChart()}
               </TabsContent>
               <TabsContent value="intraday">
-                 {/* Conditionally render based on active tab */}
                 {activeChartView === 'intraday' && renderChart()}
               </TabsContent>
             </Tabs>
-
-
         </div>
 
         {/* Sidebar Column */}
@@ -563,16 +573,13 @@ export function StockDashboard() {
               prediction={prediction}
               isLoading={isLoadingPrediction}
               className="shadow-md"
-              symbol={displayedStockSymbol} // Pass the symbol without .NS
+              symbol={displayedStockSymbol}
            />
           <StockAlerts alerts={alerts} isLoading={isLoadingAlerts} className="shadow-md"/>
-           {/* Placeholder for future components */}
-           {/* <Card>
-               <CardHeader><CardTitle>Other Info</CardTitle></CardHeader>
-               <CardContent><p className="text-muted-foreground">Additional widgets can go here.</p></CardContent>
-           </Card> */}
         </div>
       </div>
     </div>
   );
 }
+
+    

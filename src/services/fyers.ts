@@ -23,7 +23,7 @@ const ANGEL_ONE_REDIRECT_URI = 'http://localhost:9002'; // Default, adjust if ne
 // --- Mock Implementation ---
 // This remains a mock. Integrating Angel One requires:
 // 1. Understanding Angel One's authentication flow (e.g., SmartAPI login, token generation).
-// 2. Identifying the correct Angel One API endpoints for quotes (e.g., LTP API).
+// 2. Identifying the correct Angel One API endpoints for quotes (e.g., LTP API at /rest/secure/angelbroking/market/v1/quote).
 // 3. Using the provided credentials (API keys, client ID, password) correctly in API requests.
 // 4. Handling token expiry and refresh.
 // 5. Parsing Angel One's specific API response structure.
@@ -56,7 +56,7 @@ function simpleSymbolHash(symbol: string): number {
  * @throws {Error} If the symbol format is invalid or the mock fetch fails.
  */
 export async function getFyersStockPrice(symbol: string): Promise<StockData> {
-  console.warn(`[Mock API] Requesting price for symbol: ${symbol}. INTENDED ENDPOINT: ${ANGEL_ONE_BASE_URL}`);
+  console.warn(`[Mock getFyersStockPrice] Requesting MOCK price for symbol: ${symbol}. INTENDED ENDPOINT: ${ANGEL_ONE_BASE_URL}`);
   // console.log(`[Mock API] Using Placeholder Angel One API Key: ${ANGEL_ONE_MARKET_API_KEY.substring(0, 4)}... (Not actually used)`);
   // console.log(`[Mock API] Using Placeholder Angel One Client ID: ${ANGEL_ONE_CLIENT_ID} (Not actually used)`);
 
@@ -64,10 +64,15 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   const originalSymbol = symbol;
 
   // Simulate realistic price fluctuations based on previous price or hash
-  let basePrice = previousPrices[originalSymbol] || simpleSymbolHash(originalSymbol);
+  let basePrice;
+  if (symbol === 'ADANIGREEN.NS') {
+    basePrice = previousPrices[originalSymbol] || 905.00 + (Math.random() - 0.5) * 5; // Start near 905 if not cached
+  } else {
+    basePrice = previousPrices[originalSymbol] || simpleSymbolHash(originalSymbol);
+  }
 
   // Apply small, random fluctuation
-  const fluctuationRange = 0.01; // +/- 0.5% fluctuation
+  const fluctuationRange = symbol === 'ADANIGREEN.NS' ? 0.001 : 0.005; // Smaller fluctuation for ADANI
   const changeFactor = (Math.random() - 0.5) * 2 * fluctuationRange;
   let newPrice = basePrice * (1 + changeFactor);
   newPrice = Math.max(1, newPrice); // Ensure price is at least 1 INR
@@ -77,15 +82,17 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, Math.random() * 50 + 50)); // 50-100ms delay
 
+  const mockPrice = parseFloat(newPrice.toFixed(2));
+  const timestamp = new Date();
   // Log mock price and add warning
-  // console.log(`[Mock API] Fetched price for ${originalSymbol}: ₹${newPrice.toFixed(2)}`); // Log less frequently maybe
-  // console.warn(`[Mock API] WARNING: Displaying MOCK price data for ${originalSymbol}. Real Angel One API integration (using ${ANGEL_ONE_BASE_URL}) needed for accuracy.`);
+  console.log(`[Mock getFyersStockPrice] Generated MOCK price for ${originalSymbol}: ₹${mockPrice} at ${timestamp.toLocaleTimeString()}`);
+  // console.warn(`[Mock API] WARNING: Displaying MOCK price data for ${originalSymbol}. Real Angel One API integration (using ${ANGEL_ONE_BASE_URL}/rest/secure/angelbroking/market/v1/quote) needed for accuracy.`);
 
 
   return {
     symbol: originalSymbol, // Return original symbol format
-    price: parseFloat(newPrice.toFixed(2)), // Return with 2 decimal places
-    timestamp: new Date(),
+    price: mockPrice,
+    timestamp: timestamp,
   };
 }
 
@@ -165,6 +172,7 @@ export async function getAngelOneStockPrice_REAL(symbol: string): Promise<StockD
     try {
         const accessToken = await getAngelOneAccessToken(); // Needs real implementation
         // TODO: Implement logic to get the correct Angel One symbol token for the given NSE symbol.
+        // This usually involves fetching an instrument list and finding the matching token.
         const symbolToken = "TOKEN_FOR_" + symbol; // Replace with actual token lookup
 
         const stockData = await fetchQuoteFromAngelOne(accessToken, symbolToken); // Needs real implementation
@@ -177,7 +185,10 @@ export async function getAngelOneStockPrice_REAL(symbol: string): Promise<StockD
         }
     } catch (error) {
         console.error(`[Real Angel One API] Failed to get real price for ${symbol}:`, error);
+        // Avoid throwing generic error, be more specific if possible
         throw new Error(`Failed to fetch real Angel One data for ${symbol}. Error: ${error instanceof Error ? error.message : String(error)}`);
     }
 }
 */
+
+    
