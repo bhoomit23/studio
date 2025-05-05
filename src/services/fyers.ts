@@ -61,29 +61,16 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   // console.log(`[Mock API] Using Placeholder Angel One Client ID: ${ANGEL_ONE_CLIENT_ID} (Not actually used)`);
 
   // --- Mock Data Generation ---
-  // Validate symbol format roughly (e.g., .NS for NSE stocks)
-   const originalSymbol = symbol;
+  const originalSymbol = symbol;
 
-  // Simulate realistic price fluctuations
-  let basePrice;
-   if (originalSymbol === 'ADANIGREEN.NS') {
-      // Target 905 for ADANIGREEN.NS
-      basePrice = previousPrices[originalSymbol] !== undefined ? previousPrices[originalSymbol] : 905.00;
-      const fluctuation = (Math.random() - 0.5) * 5; // +/- 2.5 INR around the last price or target
-      basePrice = Math.max(1, basePrice + fluctuation); // Apply fluctuation but keep above 1
-      console.log(`[Mock API - ADANIGREEN.NS] Previous: ${previousPrices[originalSymbol]?.toFixed(2)}, New Base: ${basePrice.toFixed(2)}`);
-      basePrice = 905.00 + (Math.random() - 0.5) * 1; // Force closer to 905 for demonstration
-  } else {
-    // Use hash for other symbols
-    basePrice = previousPrices[originalSymbol] || simpleSymbolHash(originalSymbol);
-     // Apply smaller fluctuation for other symbols
-     const fluctuationRange = 0.02; // +/- 1% for others
-     const changeFactor = (Math.random() - 0.5) * 2 * fluctuationRange;
-     basePrice = Math.max(1, basePrice * (1 + changeFactor)); // Ensure price is at least 1 INR
-  }
+  // Simulate realistic price fluctuations based on previous price or hash
+  let basePrice = previousPrices[originalSymbol] || simpleSymbolHash(originalSymbol);
 
-
-  const newPrice = basePrice; // Use the adjusted basePrice as the newPrice for this mock call
+  // Apply small, random fluctuation
+  const fluctuationRange = 0.01; // +/- 0.5% fluctuation
+  const changeFactor = (Math.random() - 0.5) * 2 * fluctuationRange;
+  let newPrice = basePrice * (1 + changeFactor);
+  newPrice = Math.max(1, newPrice); // Ensure price is at least 1 INR
 
   previousPrices[originalSymbol] = newPrice; // Update cache for next fetch simulation
 
@@ -91,8 +78,8 @@ export async function getFyersStockPrice(symbol: string): Promise<StockData> {
   await new Promise(resolve => setTimeout(resolve, Math.random() * 50 + 50)); // 50-100ms delay
 
   // Log mock price and add warning
-  console.log(`[Mock API] Fetched price for ${originalSymbol}: ₹${newPrice.toFixed(2)}`);
-  console.warn(`[Mock API] WARNING: Displaying MOCK price data for ${originalSymbol}. Real Angel One API integration (using ${ANGEL_ONE_BASE_URL}) needed for accuracy.`);
+  // console.log(`[Mock API] Fetched price for ${originalSymbol}: ₹${newPrice.toFixed(2)}`); // Log less frequently maybe
+  // console.warn(`[Mock API] WARNING: Displaying MOCK price data for ${originalSymbol}. Real Angel One API integration (using ${ANGEL_ONE_BASE_URL}) needed for accuracy.`);
 
 
   return {
