@@ -60,7 +60,7 @@ const previousVolumes: Record<string, { volume: number | null, timestamp: Date |
 type ChartView = 'daily' | 'intraday';
 
 const PRICE_UPDATE_INTERVAL_MS = 5000; // Update price every 5 seconds
-const ALERT_CHECK_INTERVAL_MS = 60000 * 5; // Check alerts every 5 minutes
+const ALERT_CHECK_INTERVAL_MS = 60000 * 1; // Check alerts every 1 minute
 
 export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(NIFTY_100_SYMBOLS[0]);
@@ -613,3 +613,4 @@ export function StockDashboard() {
     </div>
   );
 }
+
