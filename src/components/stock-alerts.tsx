@@ -72,7 +72,7 @@ export function StockAlerts({ alerts, isLoading, className }: StockAlertsProps) 
           <Bell className="text-primary" />
           High Volume Change Alerts
         </CardTitle>
-        <CardDescription>Stocks from Nifty 100 with significant recent volume changes (&gt;50%).</CardDescription>
+        <CardDescription>Stocks from monitored list (Nifty &amp; selected Mid/Small caps) with significant recent volume changes (&gt;50%).</CardDescription>
         <div className="relative mt-2">
            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
            <Input
@@ -137,7 +137,7 @@ export function StockAlerts({ alerts, isLoading, className }: StockAlertsProps) 
               <p className="text-sm text-muted-foreground">
                 {searchTerm
                   ? `No alerts found matching "${searchTerm}".`
-                  : 'No significant volume changes detected recently for Nifty 100 stocks.'}
+                  : 'No significant volume changes detected recently for monitored stocks.'}
               </p>
             </div>
           )}

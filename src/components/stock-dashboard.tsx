@@ -16,7 +16,7 @@ import { getFyersStockPrice as getAngelOneStockPrice } from '@/services/fyers';
 import { getStockVolume } from '@/services/nse'; // Intended source: NSE for volume (CURRENTLY MOCK)
 import { getHistoricalStockData as fetchHistoricalData, getHistoricalIntradayStockData } from '@/services/trading-view'; // Intended: TradingView for historical daily & intraday (CURRENTLY MOCK)
 import { format } from 'date-fns';
-import { NIFTY_100_SYMBOLS } from '@/lib/nifty100'; // Import Nifty 100 symbols
+import { MONITORED_STOCKS } from '@/lib/monitored_stocks'; // Import monitored stocks list
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 
@@ -38,7 +38,14 @@ const getStockName = async (symbol: string): Promise<string> => {
         'ADANIENT.NS': 'Adani Enterprises',
         'ADANIGREEN.NS': 'Adani Green Energy',
         'TATAMOTORS.NS': 'Tata Motors',
-        // Add more mappings as needed for Nifty 100
+        'IDFCFIRSTB.NS': 'IDFC First Bank',
+        'MAXHEALTH.NS': 'Max Healthcare Institute',
+        'PERSISTENT.NS': 'Persistent Systems',
+        'SUZLON.NS': 'Suzlon Energy',
+        'POLICYBZR.NS': 'PB Fintech',
+        'BSE.NS': 'BSE Limited',
+        'ANGELONE.NS': 'Angel One',
+        // Add more mappings as needed for monitored stocks
     };
     // Basic logic to format name from symbol if not mapped
     const formattedSymbol = symbol.replace('.NS', '').replace(/([A-Z])/g, ' $1').trim();
@@ -63,7 +70,7 @@ const PRICE_UPDATE_INTERVAL_MS = 5000; // Update price every 5 seconds
 const ALERT_CHECK_INTERVAL_MS = 60000 * 1; // Check alerts every 1 minute
 
 export function StockDashboard() {
-  const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(NIFTY_100_SYMBOLS[0]);
+  const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(MONITORED_STOCKS[0]); // Default to first in monitored list
   const [stockInfo, setStockInfo] = useState<StockInfo | null>(null);
   const [historicalDailyData, setHistoricalDailyData] = useState<HistoricalStockData[]>([]);
   const [historicalIntradayData, setHistoricalIntradayData] = useState<IntradayStockData[]>([]);
@@ -274,14 +281,14 @@ export function StockDashboard() {
     }
   }, [toast, fetchCurrentPriceAndVolume, selectedStockSymbol]); // Add fetchCurrentPriceAndVolume and selectedStockSymbol
 
-  // Checks volume changes for Nifty 100 alerts
+  // Checks volume changes for the monitored stocks
   const checkVolumeAlerts = useCallback(async () => {
     setIsLoadingAlerts(true);
     // console.log(`[Alerts] Checking volume alerts at ${new Date().toLocaleTimeString()}`);
     let currentAlerts: StockInfo[] = [];
 
     try {
-      const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
+      const alertPromises = MONITORED_STOCKS.map(async (symbol) => { // Use MONITORED_STOCKS
         try {
           const volumeData = await getStockVolume(symbol);
           const previousData = previousVolumes[symbol]; // Get cached volume
@@ -369,12 +376,12 @@ export function StockDashboard() {
     };
   }, [selectedStockSymbol, fetchStockDetails]);
 
-  // Fetch initial Nifty 100 volumes for alert baseline & set up alert interval
+  // Fetch initial volumes for alert baseline & set up alert interval
   useEffect(() => {
     const fetchInitialVolumes = async () => {
         console.log("[Alerts Effect] Fetching initial volumes for alert baseline...");
         setIsLoadingAlerts(true); // Show loading while fetching initial state
-        await Promise.all(NIFTY_100_SYMBOLS.map(async (symbol) => {
+        await Promise.all(MONITORED_STOCKS.map(async (symbol) => { // Use MONITORED_STOCKS
             try {
                 const volumeData = await getStockVolume(symbol);
                 if (volumeData.volume !== null && volumeData.timestamp !== null) {
@@ -408,11 +415,11 @@ export function StockDashboard() {
     };
   }, [checkVolumeAlerts]); // Rerun if checkVolumeAlerts changes (it shouldn't due to useCallback)
 
-  // Generate options for Combobox
+  // Generate options for Combobox from monitored stocks
    useEffect(() => {
        const generateOptions = async () => {
            const options = await Promise.all(
-               NIFTY_100_SYMBOLS.map(async (symbol) => ({
+               MONITORED_STOCKS.map(async (symbol) => ({ // Use MONITORED_STOCKS
                    value: symbol,
                    label: `${symbol.replace('.NS', '')} (${await getStockName(symbol)})`,
                }))
@@ -422,14 +429,14 @@ export function StockDashboard() {
            setStockOptions(options);
        };
        generateOptions();
-   }, []);
+   }, []); // Run only once on mount
 
 
   // --- Event Handlers ---
 
   const handleStockChange = (value: string) => {
     // Value from combobox is the stock symbol (e.g., RELIANCE.NS)
-    if (NIFTY_100_SYMBOLS.includes(value)) {
+    if (MONITORED_STOCKS.includes(value)) { // Check against monitored stocks
         if (value !== selectedStockSymbol) {
             console.log(`[Handler] Stock changed to: ${value}`);
             setSelectedStockSymbol(value);
@@ -534,7 +541,7 @@ export function StockDashboard() {
          <div className="w-full md:w-auto">
             {/* Updated Combobox usage */}
            <Combobox
-             options={stockOptions}
+             options={stockOptions} // Use generated options from monitored list
              value={selectedStockSymbol}
              onValueChange={handleStockChange}
              placeholder="Search or select stock..." // Updated placeholder

@@ -1,9 +1,12 @@
 /**
- * List of Nifty 100 stock symbols in Yahoo Finance format (ending with .NS for NSE).
+ * List of monitored stock symbols in Yahoo Finance format (ending with .NS for NSE).
+ * This list includes Nifty 100 constituents and a selection of Nifty Midcap 150
+ * and Nifty Smallcap 50 stocks for broader monitoring in alerts.
  * Last Updated: ~July 2024 (Manual update, may need periodic refresh)
- * Source: Based on publicly available Nifty 100 constituents lists.
+ * Sources: Based on publicly available Nifty index constituents lists.
  */
-export const NIFTY_100_SYMBOLS: string[] = [
+export const MONITORED_STOCKS: string[] = [
+    // --- Nifty 100 ---
     'ABB.NS',
     'ADANIENSOL.NS', // Adani Energy Solutions (formerly Adani Transmission)
     'ADANIENT.NS',
@@ -13,7 +16,7 @@ export const NIFTY_100_SYMBOLS: string[] = [
     'AMBUJACEM.NS',
     'APOLLOHOSP.NS',
     'ASIANPAINT.NS',
-    'AUROPHARMA.NS',
+    'AUROPHARMA.NS', // Also appears in Midcap sometimes, keep in N100 section
     'AXISBANK.NS',
     'BAJAJ-AUTO.NS',
     'BAJFINANCE.NS',
@@ -83,7 +86,7 @@ export const NIFTY_100_SYMBOLS: string[] = [
     'SBILIFE.NS',
     'SBIN.NS',
     'SHREECEM.NS',
-    'SIEMENS.NS', // Ensured only one instance
+    'SIEMENS.NS',
     'SRF.NS',
     'SUNPHARMA.NS',
     'TATACONSUM.NS',
@@ -100,18 +103,57 @@ export const NIFTY_100_SYMBOLS: string[] = [
     'VEDL.NS',
     'WIPRO.NS',
     'ZOMATO.NS',
+
+    // --- Nifty Midcap 150 Selections ---
+    'IDFCFIRSTB.NS',
+    'MAXHEALTH.NS',
+    'MPHASIS.NS',
+    'INDIANB.NS',
+    'PERSISTENT.NS',
+    'AUBANK.NS',
+    'MRF.NS',
+    'UNIONBANK.NS',
+    'POLICYBZR.NS', // PB Fintech
+    'YESBANK.NS',
+    'SUZLON.NS',
+    'PATANJALI.NS',
+    'SAIL.NS',
+    'CUMMINSIND.NS',
+    'NHPC.NS',
+    'GMRINFRA.NS', // GMR Airports Infra
+    'ACC.NS',
+    'CANBK.NS', // Canara Bank
+    'BHEL.NS',
+
+    // --- Nifty Smallcap 50/100/250 Selections ---
+    'BSE.NS',
+    'IRCON.NS',
+    'ANGELONE.NS',
+    'CENTRALBK.NS',
+    'PVRINOX.NS',
+    'MAHABANK.NS',
+    'IDBI.NS',
+    'NATIONALUM.NS',
+    'IEX.NS',
+    'UCOBANK.NS',
+    'CESC.NS',
+    'HUDCO.NS',
+    'KARURVYSYA.NS',
+    'WELSPUNLIV.NS', // Welspun Living
+    'MAZDOCK.NS', // Mazagon Dock Shipbuilders
+    'NBCC.NS',
+    'RITES.NS',
+    'SONATSOFTW.NS', // Sonata Software
+    'IOB.NS', // Indian Overseas Bank
+    'SJVN.NS',
 ];
 
 // Verify the count
-console.log(`Nifty 100 list initialized with ${NIFTY_100_SYMBOLS.length} symbols.`);
+console.log(`Monitored stocks list initialized with ${MONITORED_STOCKS.length} symbols.`);
 
-// Ensure uniqueness (though the above list seems unique already)
-const uniqueSymbols = Array.from(new Set(NIFTY_100_SYMBOLS));
-if (uniqueSymbols.length !== NIFTY_100_SYMBOLS.length) {
-    console.warn("Duplicate symbols found in NIFTY_100_SYMBOLS list. Using unique list.");
-    // Optionally reassign: NIFTY_100_SYMBOLS = uniqueSymbols;
+// Ensure uniqueness (important if combining lists manually)
+const uniqueSymbols = Array.from(new Set(MONITORED_STOCKS));
+if (uniqueSymbols.length !== MONITORED_STOCKS.length) {
+    console.warn(`Duplicate symbols found in MONITORED_STOCKS list. Total unique: ${uniqueSymbols.length}. Using unique list.`);
+    // Optionally reassign if strict uniqueness is required: MONITORED_STOCKS = uniqueSymbols;
 }
-
-// No need to export CLEAN_NIFTY_100_SYMBOLS separately if the main list is clean.
-// Keep export simple.
-// export const CLEAN_NIFTY_100_SYMBOLS = NIFTY_100_SYMBOLS;
