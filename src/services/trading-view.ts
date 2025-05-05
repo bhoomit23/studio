@@ -1,14 +1,20 @@
 /**
  * @fileoverview Service for retrieving historical stock data.
- * Intended source: Fyers or similar platform providing historical data.
- * NOTE: This is currently a MOCK implementation.
+ * Intended source: TradingView/Fyers or similar, now potentially Angel One.
+ * NOTE: This is currently a MOCK implementation. Needs update for Angel One's historical API.
  */
 
-// IMPORTANT: Replace with your actual API credentials for HISTORICAL data
-const HISTORICAL_API_KEY = 'RsrL4HyT'; // User Provided API Key for historical data source
-const HISTORICAL_SECRET_KEY = 'a113ebe8-eccf-4493-8de7-4806cb74da17'; // User Provided Secret Key for historical data source
-// These keys are placeholders for a potential real implementation.
-// The current mock functions do not use these keys.
+// --- Angel One Configuration (Based on User Request) ---
+const ANGEL_ONE_BASE_URL = 'https://apiconnect.angelone.in'; // User Provided Endpoint
+
+// API Credentials (Potentially for Angel One Historical Data)
+// These keys/credentials NEED to be used according to Angel One's specific authentication and historical data endpoints.
+const ANGEL_ONE_HISTORICAL_API_KEY = 'RsrL4HyT'; // User Provided Key (Purpose: Historical?)
+const ANGEL_ONE_HISTORICAL_SECRET_KEY = 'a113ebe8-eccf-4493-8de7-4806cb74da17'; // User Provided Key (Purpose: Historical?)
+// Other potentially relevant keys provided by user:
+const ANGEL_ONE_MARKET_API_KEY = 'SQrrvg8Z';
+const ANGEL_ONE_MARKET_SECRET_KEY = '4689701a-bde5-465e-99a9-dddf265e9170';
+const ANGEL_ONE_CLIENT_ID = 'PDRD1138';
 
 /**
  * Represents historical stock data point.
@@ -56,9 +62,10 @@ export interface IntradayStockDataPoint {
 
 /**
  * Asynchronously retrieves historical stock data for a given stock symbol.
- * Intended source: TradingView/Fyers Historical API.
+ * Intended source: Angel One Historical API.
+ * NOTE: THIS IS A MOCK IMPLEMENTATION. IT DOES NOT USE ANGEL ONE API.
  *
- * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
+ * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS'). Format might need adjustment for Angel One.
  * @param from The start date for the historical data (inclusive).
  * @param to The end date for the historical data (inclusive).
  * @returns A promise that resolves to an array of HistoricalStockDataPoint objects.
@@ -69,7 +76,11 @@ export async function getHistoricalStockData(
   to: Date
 ): Promise<HistoricalStockDataPoint[]> {
   // --- Mock Implementation ---
-  // TODO: Replace with actual API call using HISTORICAL_API_KEY and HISTORICAL_SECRET_KEY.
+  // TODO: Replace with actual Angel One API call using its historical data endpoint
+  //       and appropriate authentication (likely involves access token + API keys).
+  console.warn(`[Mock Historical API] Generating DAILY data for ${symbol}. INTENDED SOURCE: ${ANGEL_ONE_BASE_URL}`);
+  // console.log(`[Mock Historical API] Using Placeholder Key: ${ANGEL_ONE_HISTORICAL_API_KEY.substring(0,4)}... (Not actually used)`);
+
 
   const data: HistoricalStockDataPoint[] = [];
   let currentDate = new Date(from);
@@ -81,13 +92,14 @@ export async function getHistoricalStockData(
   // Initial starting price typical for INR stocks
   let lastClose = Math.random() * 3000 + 100; // Starting price between 100 and 3100 INR
   // Specific start for Adani Green for more realistic daily changes in mock
-  if (symbol === 'ADANIGREEN.NS') {
-    lastClose = 900 + Math.random() * 100; // Start around 900-1000 for daily mock
+   if (symbol === 'ADANIGREEN.NS') {
+      // Target 905 for ADANIGREEN.NS start
+      lastClose = 905.00 + (Math.random() - 0.5) * 20; // Start around 905 for daily mock
   }
 
 
   console.log(`[Mock Historical API] Generating DAILY data for ${symbol} from ${from.toDateString()} to ${to.toDateString()}`);
-  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}... (Not actually used)`);
+
 
   while (currentDate <= endDate) {
     // Simulate weekends (skip Saturday and Sunday)
@@ -128,6 +140,7 @@ export async function getHistoricalStockData(
   }
 
    console.log(`[Mock Historical API] Generated ${data.length} daily data points for ${symbol}`);
+   console.warn(`[Mock Historical API] WARNING: Displaying MOCK historical data for ${symbol}. Real Angel One API integration needed.`);
 
   return data;
 }
@@ -135,9 +148,10 @@ export async function getHistoricalStockData(
 
 /**
  * Asynchronously retrieves historical intraday (e.g., 5-minute) stock data for a given stock symbol for the latest available trading day.
- * Intended source: TradingView/Fyers or similar.
+ * Intended source: Angel One Intraday/Historical API.
+ * NOTE: THIS IS A MOCK IMPLEMENTATION. IT DOES NOT USE ANGEL ONE API.
  *
- * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
+ * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS'). Format might need adjustment for Angel One.
  * @param latestPrice The most recent known price, used as a starting point for simulation.
  * @returns A promise that resolves to an array of IntradayStockDataPoint objects.
  */
@@ -146,7 +160,8 @@ export async function getHistoricalIntradayStockData(
   latestPrice: number | null
 ): Promise<IntradayStockDataPoint[]> {
   // --- Mock Implementation ---
-  // TODO: Replace with actual API call using HISTORICAL_API_KEY and HISTORICAL_SECRET_KEY.
+  // TODO: Replace with actual Angel One API call for intraday data.
+  console.warn(`[Mock Historical API] Generating INTRADAY data for ${symbol}. INTENDED SOURCE: ${ANGEL_ONE_BASE_URL}`);
 
   const data: IntradayStockDataPoint[] = [];
   const now = new Date();
@@ -168,10 +183,10 @@ export async function getHistoricalIntradayStockData(
 
   // Use latestPrice as a base, or generate a random one if not available
   let currentPrice = latestPrice ?? Math.random() * 3000 + 100;
-  if (symbol === 'ADANIGREEN.NS' && latestPrice === null) {
-      currentPrice = 905.00; // Start intraday mock near target if no latest price provided
-  } else if (symbol === 'ADANIGREEN.NS' && latestPrice !== null) {
-      currentPrice = latestPrice; // Use the provided price for Adani Green
+  if (symbol === 'ADANIGREEN.NS') {
+      // Target 905 for ADANIGREEN.NS
+      currentPrice = latestPrice ?? (905.00 + (Math.random() - 0.5) * 2); // Start near 905 if no latest price
+      currentPrice = 905.00 + (Math.random() - 0.5) * 1; // Force closer to 905 for intraday demo
   }
 
 
@@ -182,15 +197,13 @@ export async function getHistoricalIntradayStockData(
   endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
 
   console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
-  // console.log(`[Mock Historical API] Using Key: ${HISTORICAL_API_KEY.substring(0,4)}... (Not actually used)`);
 
 
   let currentTime = new Date(tradingDay);
 
   while (currentTime <= endTime) {
       // Simulate price fluctuation every 5 minutes
-      // Make intraday fluctuations smaller, especially for the specific stock
-      const fluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.001 : 0.005; // Smaller: +/- 0.05% vs +/- 0.25%
+      const fluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.001 : 0.005; // Smaller fluctuation for the target stock
       const changeFactor = (Math.random() - 0.495) * 2 * fluctuationSize;
       currentPrice = currentPrice * (1 + changeFactor);
       currentPrice = Math.max(1, currentPrice); // Ensure price > 0
@@ -212,6 +225,8 @@ export async function getHistoricalIntradayStockData(
   }
 
    console.log(`[Mock Historical API] Generated ${data.length} intraday data points for ${symbol}`);
+   console.warn(`[Mock Historical API] WARNING: Displaying MOCK intraday data for ${symbol}. Real Angel One API integration needed.`);
+
 
   // If no data was generated (e.g., called before market open), return empty
   if (data.length === 0 && tradingDay.toDateString() === now.toDateString() && (hour < 9 || (hour === 9 && now.getMinutes() < 15))) {
@@ -223,3 +238,71 @@ export async function getHistoricalIntradayStockData(
 
   return data;
 }
+
+/*
+// --- Placeholder for Real Angel One Historical Fetch ---
+async function fetchHistoricalFromAngelOne(
+    accessToken: string,
+    symbolToken: string,
+    interval: string, // e.g., 'FIVE_MINUTE', 'ONE_DAY'
+    from: Date,
+    to: Date
+): Promise<any[]> { // Return type depends on Angel One's structure
+    // TODO: Implement the actual API call to Angel One's historical endpoint
+    // Reference: https://smartapi.angelbroking.com/docs/Historical
+    const historicalUrl = `${ANGEL_ONE_BASE_URL}/rest/secure/angelbroking/historical/v1/getCandleData`; // EXAMPLE endpoint - VERIFY
+    const requestBody = { // EXAMPLE body - VERIFY
+        exchange: "NSE",
+        symboltoken: symbolToken,
+        interval: interval,
+        fromdate: formatDateForAngelOne(from), // Format date as 'YYYY-MM-DD HH:mm'
+        todate: formatDateForAngelOne(to)     // Format date as 'YYYY-MM-DD HH:mm'
+    };
+
+    try {
+        const response = await fetch(historicalUrl, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`, // Common pattern, VERIFY
+                'Content-Type': 'application/json',
+                'X-PrivateKey': ANGEL_ONE_MARKET_API_KEY, // Or HISTORICAL key? VERIFY
+                 // ... other required headers based on Angel One docs
+            },
+            body: JSON.stringify(requestBody)
+        });
+
+        if (!response.ok) {
+             const errorBody = await response.text();
+             console.error(`[Real Angel One Hist API] Error response body: ${errorBody}`);
+             throw new Error(`Angel One Historical API error: ${response.status} ${response.statusText}`);
+         }
+
+        const data = await response.json();
+        // TODO: Parse Angel One's candle data structure (likely an array of arrays)
+        // Example: data?.data might be [[timestamp, open, high, low, close, volume], ...]
+        return data?.data || [];
+
+    } catch (error) {
+        console.error("[Real Angel One Hist API] Error fetching historical data:", error);
+        throw error;
+    }
+}
+
+// --- Placeholder for Real Function Call ---
+export async function getHistoricalStockData_REAL(...) {
+    // 1. Get Access Token (using getAngelOneAccessToken or similar)
+    // 2. Find Symbol Token
+    // 3. Call fetchHistoricalFromAngelOne
+    // 4. Map Angel One's response format to HistoricalStockDataPoint[] or IntradayStockDataPoint[]
+}
+
+function formatDateForAngelOne(date: Date): string {
+    // Helper to format date as YYYY-MM-DD HH:mm (adjust as needed)
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    const hours = date.getHours().toString().padStart(2, '0');
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
+*/
