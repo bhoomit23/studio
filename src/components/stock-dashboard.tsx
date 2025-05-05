@@ -6,6 +6,7 @@ import type { StockInfo, HistoricalStockData, PredictionResult, IntradayStockDat
 import { StockChart } from '@/components/stock-chart';
 import { StockPrediction } from '@/components/stock-prediction';
 import { StockAlerts } from '@/components/stock-alerts';
+import { SustainedBuyingAlerts } from '@/components/sustained-buying-alerts'; // Import the new component
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"; // Import Combobox
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,6 +47,161 @@ const getStockName = async (symbol: string): Promise<string> => {
         'BSE.NS': 'BSE Limited',
         'ANGELONE.NS': 'Angel One',
         // Add more mappings as needed for monitored stocks
+        'ABB.NS': 'ABB India',
+        'ADANIENSOL.NS': 'Adani Energy Solutions',
+        'ADANIPORTS.NS': 'Adani Ports & SEZ',
+        'ALKEM.NS': 'Alkem Laboratories',
+        'AMBUJACEM.NS': 'Ambuja Cements',
+        'APOLLOHOSP.NS': 'Apollo Hospitals Enterprise',
+        'ASIANPAINT.NS': 'Asian Paints',
+        'AUROPHARMA.NS': 'Aurobindo Pharma',
+        'AXISBANK.NS': 'Axis Bank',
+        'BAJAJ-AUTO.NS': 'Bajaj Auto',
+        'BAJFINANCE.NS': 'Bajaj Finance',
+        'BAJAJFINSV.NS': 'Bajaj Finserv',
+        'BANKBARODA.NS': 'Bank of Baroda',
+        'BEL.NS': 'Bharat Electronics',
+        'BERGEPAINT.NS': 'Berger Paints India',
+        'BOSCHLTD.NS': 'Bosch',
+        'BPCL.NS': 'Bharat Petroleum Corporation',
+        'BRITANNIA.NS': 'Britannia Industries',
+        'CHOLAFIN.NS': 'Cholamandalam Investment and Finance Company',
+        'CIPLA.NS': 'Cipla',
+        'COALINDIA.NS': 'Coal India',
+        'COLPAL.NS': 'Colgate-Palmolive (India)',
+        'DABUR.NS': 'Dabur India',
+        'DIVISLAB.NS': 'Divi\'s Laboratories',
+        'DLF.NS': 'DLF',
+        'DRREDDY.NS': 'Dr. Reddy\'s Laboratories',
+        'EICHERMOT.NS': 'Eicher Motors',
+        'GAIL.NS': 'GAIL (India)',
+        'GLAND.NS': 'Gland Pharma',
+        'GODREJCP.NS': 'Godrej Consumer Products',
+        'GRASIM.NS': 'Grasim Industries',
+        'HAL.NS': 'Hindustan Aeronautics',
+        'HAVELLS.NS': 'Havells India',
+        'HCLTECH.NS': 'HCL Technologies',
+        'HDFCAMC.NS': 'HDFC Asset Management Company',
+        'HDFCLIFE.NS': 'HDFC Life Insurance Company',
+        'HEROMOTOCO.NS': 'Hero MotoCorp',
+        'HINDALCO.NS': 'Hindalco Industries',
+        'HINDZINC.NS': 'Hindustan Zinc',
+        'ICICIGI.NS': 'ICICI Lombard General Insurance Company',
+        'ICICIPRULI.NS': 'ICICI Prudential Life Insurance Company',
+        'INDIGO.NS': 'InterGlobe Aviation',
+        'INDUSINDBK.NS': 'IndusInd Bank',
+        'INDUSTOWER.NS': 'Indus Towers',
+        'IOC.NS': 'Indian Oil Corporation',
+        'IRCTC.NS': 'Indian Railway Catering & Tourism Corporation',
+        'JSWENERGY.NS': 'JSW Energy',
+        'JSWSTEEL.NS': 'JSW Steel',
+        'LTIM.NS': 'LTIMindtree',
+        'LT.NS': 'Larsen & Toubro',
+        'LUPIN.NS': 'Lupin',
+        'M&M.NS': 'Mahindra & Mahindra',
+        'MARICO.NS': 'Marico',
+        'MARUTI.NS': 'Maruti Suzuki India',
+        'MCDOWELL-N.NS': 'United Spirits',
+        'MOTHERSON.NS': 'Samvardhana Motherson International',
+        'MUTHOOTFIN.NS': 'Muthoot Finance',
+        'NESTLEIND.NS': 'Nestle India',
+        'NTPC.NS': 'NTPC',
+        'ONGC.NS': 'Oil & Natural Gas Corporation',
+        'PEL.NS': 'Piramal Enterprises',
+        'PGHH.NS': 'Procter & Gamble Hygiene and Health Care',
+        'PIDILITIND.NS': 'Pidilite Industries',
+        'PNB.NS': 'Punjab National Bank',
+        'POWERGRID.NS': 'Power Grid Corporation of India',
+        'SBICARD.NS': 'SBI Cards and Payment Services',
+        'SBILIFE.NS': 'SBI Life Insurance Company',
+        'SHREECEM.NS': 'Shree Cement',
+        'SIEMENS.NS': 'Siemens',
+        'SRF.NS': 'SRF',
+        'SUNPHARMA.NS': 'Sun Pharmaceutical Industries',
+        'TATACONSUM.NS': 'Tata Consumer Products',
+        'TATAPOWER.NS': 'Tata Power Company',
+        'TECHM.NS': 'Tech Mahindra',
+        'TITAN.NS': 'Titan Company',
+        'TRENT.NS': 'Trent',
+        'TVSMOTOR.NS': 'TVS Motor Company',
+        'ULTRACEMCO.NS': 'UltraTech Cement',
+        'UPL.NS': 'UPL',
+        'VARUNBEV.NS': 'Varun Beverages',
+        'VEDL.NS': 'Vedanta',
+        'WIPRO.NS': 'Wipro',
+        'ZOMATO.NS': 'Zomato',
+        'MPHASIS.NS': 'Mphasis',
+        'INDIANB.NS': 'Indian Bank',
+        'AUBANK.NS': 'AU Small Finance Bank',
+        'MRF.NS': 'MRF',
+        'UNIONBANK.NS': 'Union Bank of India',
+        'YESBANK.NS': 'Yes Bank',
+        'PATANJALI.NS': 'Patanjali Foods',
+        'SAIL.NS': 'Steel Authority of India',
+        'CUMMINSIND.NS': 'Cummins India',
+        'NHPC.NS': 'NHPC',
+        'GMRINFRA.NS': 'GMR Airports Infrastructure',
+        'ACC.NS': 'ACC',
+        'CANBK.NS': 'Canara Bank',
+        'BHEL.NS': 'Bharat Heavy Electricals',
+        'IRCON.NS': 'Ircon International',
+        'CENTRALBK.NS': 'Central Bank of India',
+        'PVRINOX.NS': 'PVR INOX',
+        'MAHABANK.NS': 'Bank of Maharashtra',
+        'IDBI.NS': 'IDBI Bank',
+        'NATIONALUM.NS': 'National Aluminium Company',
+        'IEX.NS': 'Indian Energy Exchange',
+        'UCOBANK.NS': 'UCO Bank',
+        'CESC.NS': 'CESC',
+        'HUDCO.NS': 'Housing & Urban Development Corporation',
+        'KARURVYSYA.NS': 'Karur Vysya Bank',
+        'WELSPUNLIV.NS': 'Welspun Living',
+        'MAZDOCK.NS': 'Mazagon Dock Shipbuilders',
+        'NBCC.NS': 'NBCC (India)',
+        'RITES.NS': 'RITES',
+        'SONATSOFTW.NS': 'Sonata Software',
+        'IOB.NS': 'Indian Overseas Bank',
+        'SJVN.NS': 'SJVN',
+
+        // --- Nifty 200 / 300 Selections (adding some) ---
+        'ASTRAL.NS': 'Astral',
+        'ASHOKLEY.NS': 'Ashok Leyland',
+        'ATUL.NS': 'Atul',
+        'BALKRISIND.NS': 'Balkrishna Industries',
+        'BHARATFORG.NS': 'Bharat Forge',
+        'CONCOR.NS': 'Container Corporation of India',
+        'DALBHARAT.NS': 'Dalmia Bharat',
+        'ESCORTS.NS': 'Escorts Kubota', // Escorts
+        'FEDERALBNK.NS': 'Federal Bank',
+        'GODREJIND.NS': 'Godrej Industries',
+        'GODREJPROP.NS': 'Godrej Properties',
+        'GUJGASLTD.NS': 'Gujarat Gas',
+        'HINDPETRO.NS': 'Hindustan Petroleum Corporation',
+        'IDFC.NS': 'IDFC',
+        'INDHOTEL.NS': 'Indian Hotels Company',
+        'IPCALAB.NS': 'IPCA Laboratories',
+        'JKCEMENT.NS': 'J.K. Cement',
+        'JINDALSTEL.NS': 'Jindal Steel & Power',
+        'LICHSGFIN.NS': 'LIC Housing Finance',
+        'LTTS.NS': 'L&T Technology Services',
+        'MANAPPURAM.NS': 'Manappuram Finance',
+        'MFSL.NS': 'Max Financial Services',
+        'MGL.NS': 'Mahanagar Gas',
+        'NAUKRI.NS': 'Info Edge (India)', // Info Edge (Naukri)
+        'NMDC.NS': 'NMDC',
+        'OBEROIRLTY.NS': 'Oberoi Realty',
+        'OFSS.NS': 'Oracle Financial Services Software',
+        'PETRONET.NS': 'Petronet LNG',
+        'RAMCOCEM.NS': 'Ramco Cements',
+        'RECLTD.NS': 'REC',
+        'SUPREMEIND.NS': 'Supreme Industries',
+        'SYNGENE.NS': 'Syngene International',
+        'TATACHEM.NS': 'Tata Chemicals',
+        'TATACOMM.NS': 'Tata Communications',
+        'TATATECH.NS': 'Tata Technologies', // Assuming .NS listing
+        'TORNTPOWER.NS': 'Torrent Power',
+        'VOLTAS.NS': 'Voltas',
+        'ZEEL.NS': 'Zee Entertainment Enterprises',
     };
     // Basic logic to format name from symbol if not mapped
     const formattedSymbol = symbol.replace('.NS', '').replace(/([A-Z])/g, ' $1').trim();
@@ -61,8 +217,13 @@ const getStockName = async (symbol: string): Promise<string> => {
 };
 
 
-// Cache for volume comparison in alerts - simple implementation for demo
+// Cache for volume comparison in alerts
 const previousVolumes: Record<string, { volume: number | null, timestamp: Date | null }> = {};
+// Cache to track when a stock first met high buying volume criteria
+// Changed from const to let to allow reassignment in cleanup
+let highBuyingVolumeStartTimes: Record<string, Date> = {};
+
+const SUSTAINED_BUYING_THRESHOLD_MINUTES = 10; // Duration for sustained buying
 
 type ChartView = 'daily' | 'intraday';
 
@@ -75,7 +236,8 @@ export function StockDashboard() {
   const [historicalDailyData, setHistoricalDailyData] = useState<HistoricalStockData[]>([]);
   const [historicalIntradayData, setHistoricalIntradayData] = useState<IntradayStockData[]>([]);
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
-  const [alerts, setAlerts] = useState<StockInfo[]>([]);
+  const [volumeChangeAlerts, setVolumeChangeAlerts] = useState<StockInfo[]>([]); // Renamed for clarity
+  const [sustainedBuyingAlerts, setSustainedBuyingAlerts] = useState<StockInfo[]>([]); // New state for sustained alerts
   const [isLoadingInfo, setIsLoadingInfo] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [isLoadingPrediction, setIsLoadingPrediction] = useState(false);
@@ -285,7 +447,9 @@ export function StockDashboard() {
   const checkVolumeAlerts = useCallback(async () => {
     setIsLoadingAlerts(true);
     // console.log(`[Alerts] Checking volume alerts at ${new Date().toLocaleTimeString()}`);
-    let currentAlerts: StockInfo[] = [];
+    const currentInstantAlerts: StockInfo[] = [];
+    const currentSustainedAlerts: StockInfo[] = [];
+    const now = new Date();
 
     try {
       const alertPromises = MONITORED_STOCKS.map(async (symbol) => { // Use MONITORED_STOCKS
@@ -319,26 +483,81 @@ export function StockDashboard() {
       const validResults = results.filter((alert): alert is StockInfo => alert !== null);
 
       const significantChangeThreshold = 50; // > 50% change
-      let filteredAlerts = validResults.filter(
-        alert => alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold
-      );
 
-      // Fetch names only for the filtered alerts
-      const alertsWithNamesPromises = filteredAlerts.map(async (alert) => {
-        try {
-          const name = await getStockName(alert.symbol);
-          return { ...alert, name: name };
-        } catch {
-          return { ...alert, name: alert.symbol.replace('.NS', '') }; // Fallback name
+      // Process results for both alert types
+      validResults.forEach(alert => {
+        if (alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold) {
+            // Add to instant volume change alerts
+            currentInstantAlerts.push(alert);
+
+            // Check for sustained buying condition (>50% volume change)
+            if (alert.volumeChangePercent > significantChangeThreshold) { // Check specifically for positive change (buying)
+                if (!highBuyingVolumeStartTimes[alert.symbol]) {
+                    // First time seeing high buying volume for this stock
+                    highBuyingVolumeStartTimes[alert.symbol] = now;
+                    // console.log(`[Alerts] High buying volume started for ${alert.symbol} at ${now.toLocaleTimeString()}`);
+                } else {
+                    // Already tracking high buying volume, check duration
+                    const startTime = highBuyingVolumeStartTimes[alert.symbol];
+                    const durationMinutes = (now.getTime() - startTime.getTime()) / (1000 * 60);
+                    // console.log(`[Alerts] ${alert.symbol} high buying volume duration: ${durationMinutes.toFixed(1)} mins`);
+
+                    if (durationMinutes >= SUSTAINED_BUYING_THRESHOLD_MINUTES) {
+                        // Sustained buying criteria met
+                        currentSustainedAlerts.push(alert);
+                        // console.log(`[Alerts] *** Sustained Buying Alert for ${alert.symbol} ***`);
+                    }
+                }
+            } else {
+                // Volume change is significant but negative, or not positive, reset the start time if it was set
+                if (highBuyingVolumeStartTimes[alert.symbol]) {
+                     // console.log(`[Alerts] High buying volume ended or became negative for ${alert.symbol}. Resetting timer.`);
+                     delete highBuyingVolumeStartTimes[alert.symbol];
+                }
+            }
+        } else {
+            // Volume change is not significant, reset the start time if it was set
+             if (highBuyingVolumeStartTimes[alert.symbol]) {
+                // console.log(`[Alerts] High buying volume ended (below threshold) for ${alert.symbol}. Resetting timer.`);
+                delete highBuyingVolumeStartTimes[alert.symbol];
+             }
         }
       });
-      currentAlerts = await Promise.all(alertsWithNamesPromises);
+
+      // Fetch names only for the filtered alerts that will be displayed
+      const allAlertsToDisplay = [...currentInstantAlerts, ...currentSustainedAlerts];
+      const uniqueSymbolsToFetchNames = Array.from(new Set(allAlertsToDisplay.map(a => a.symbol)));
+
+      const namesMap = new Map<string, string>();
+      await Promise.all(uniqueSymbolsToFetchNames.map(async (symbol) => {
+        try {
+          const name = await getStockName(symbol);
+          namesMap.set(symbol, name);
+        } catch {
+          namesMap.set(symbol, symbol.replace('.NS', '')); // Fallback name
+        }
+      }));
+
+      // Populate names in both lists
+      const populateNames = (alerts: StockInfo[]): StockInfo[] => {
+        return alerts.map(alert => ({
+            ...alert,
+            name: namesMap.get(alert.symbol) || alert.symbol.replace('.NS', '')
+        }));
+      }
+
+      const instantAlertsWithNames = populateNames(currentInstantAlerts);
+      const sustainedAlertsWithNames = populateNames(currentSustainedAlerts);
 
       // Sort alerts by absolute change % descending
-      currentAlerts.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
+      instantAlertsWithNames.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
+      sustainedAlertsWithNames.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
 
-      setAlerts(currentAlerts);
-      // console.log(`[Alerts] Found ${currentAlerts.length} alerts.`);
+      setVolumeChangeAlerts(instantAlertsWithNames);
+      setSustainedBuyingAlerts(sustainedAlertsWithNames);
+
+      // console.log(`[Alerts] Found ${instantAlertsWithNames.length} instant alerts.`);
+      // console.log(`[Alerts] Found ${sustainedAlertsWithNames.length} sustained buying alerts.`);
 
     } catch (error) {
       console.error("[Alerts] Error checking volume alerts:", error);
@@ -412,6 +631,8 @@ export function StockDashboard() {
         clearInterval(alertCheckIntervalRef.current);
         alertCheckIntervalRef.current = null;
       }
+      // Clear timers on unmount
+      highBuyingVolumeStartTimes = {};
     };
   }, [checkVolumeAlerts]); // Rerun if checkVolumeAlerts changes (it shouldn't due to useCallback)
 
@@ -614,10 +835,13 @@ export function StockDashboard() {
               className="shadow-md"
               symbol={displayedStockSymbol}
            />
-          <StockAlerts alerts={alerts} isLoading={isLoadingAlerts} className="shadow-md"/>
+           <StockAlerts alerts={volumeChangeAlerts} isLoading={isLoadingAlerts} className="shadow-md"/>
+           <SustainedBuyingAlerts alerts={sustainedBuyingAlerts} isLoading={isLoadingAlerts} className="shadow-md"/>
         </div>
       </div>
     </div>
   );
 }
+
+
 

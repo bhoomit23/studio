@@ -72,7 +72,7 @@ export function StockAlerts({ alerts, isLoading, className }: StockAlertsProps) 
           <Bell className="text-primary" />
           High Volume Change Alerts
         </CardTitle>
-        <CardDescription>Stocks from monitored list (Nifty &amp; selected Mid/Small caps) with significant recent volume changes (&gt;50%).</CardDescription>
+        <CardDescription>Stocks from monitored list with significant recent volume changes (&gt;50%, positive or negative).</CardDescription>
         <div className="relative mt-2">
            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
            <Input
