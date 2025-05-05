@@ -59,7 +59,8 @@ const previousVolumes: Record<string, { volume: number | null, timestamp: Date |
 
 type ChartView = 'daily' | 'intraday';
 
-const UPDATE_INTERVAL_MS = 5000; // Update every 5 seconds
+const PRICE_UPDATE_INTERVAL_MS = 5000; // Update price every 5 seconds
+const ALERT_CHECK_INTERVAL_MS = 60000 * 5; // Check alerts every 5 minutes
 
 export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(NIFTY_100_SYMBOLS[0]);
@@ -96,15 +97,25 @@ export function StockDashboard() {
             // Only update if the symbol matches the currently selected one
             if (prevInfo && prevInfo.symbol === symbol) {
                 // console.log(`[Interval] Updating state for ${symbol}`);
-                // Update volume cache *before* setting state for next alert calculation
+
+                // Calculate volume change *before* updating previousVolumes
+                let volumeChangePercent: number | undefined = undefined;
+                const previousVolData = previousVolumes[symbol];
+                if (previousVolData?.volume !== null && previousVolData?.volume !== undefined && volumeData.volume !== null && volumeData.volume !== undefined && previousVolData.volume !== 0) {
+                     volumeChangePercent = ((volumeData.volume - previousVolData.volume) / previousVolData.volume) * 100;
+                }
+
+                // Update volume cache *after* calculating change for next alert calculation
                 if (volumeData.volume !== null && volumeData.timestamp !== null) {
                     previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
                 }
+
                 return {
                     ...prevInfo,
                     price: priceData.price,
                     volume: volumeData.volume,
                     timestamp: priceData.timestamp,
+                    volumeChangePercent: volumeChangePercent, // Include calculated change (might be used elsewhere if needed)
                 };
             }
             // console.log(`[Interval] Symbol mismatch or no prevInfo. Current: ${symbol}, Prev: ${prevInfo?.symbol}`);
@@ -159,6 +170,19 @@ export function StockDashboard() {
         predictStockPrice({ symbol })
       ]);
 
+       // Calculate initial volume change percentage
+       let initialVolumeChangePercent: number | undefined = undefined;
+       const previousVolData = previousVolumes[symbol]; // Get existing cache value *before* overwriting
+       if (previousVolData?.volume !== null && previousVolData?.volume !== undefined && volumeData.volume !== null && volumeData.volume !== undefined && previousVolData.volume !== 0) {
+           initialVolumeChangePercent = ((volumeData.volume - previousVolData.volume) / previousVolData.volume) * 100;
+       }
+
+       // Update volume cache for alerts baseline *after* calculating initial change
+       if (volumeData.volume !== null && volumeData.timestamp !== null) {
+           previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
+       }
+
+
       // Fetch historical data separately
       let dailyHistoricalPoints: HistoricalStockDataPoint[] = [];
       let intradayHistoricalPoints: IntradayStockDataPoint[] = [];
@@ -183,8 +207,10 @@ export function StockDashboard() {
         price: priceData.price,
         volume: volumeData.volume,
         timestamp: priceData.timestamp,
+        volumeChangePercent: initialVolumeChangePercent, // Store initial change
       };
       setStockInfo(currentStockInfo);
+
 
       const formattedDailyData = dailyHistoricalPoints.map(d => ({
         date: d.date.toISOString().split('T')[0],
@@ -201,10 +227,6 @@ export function StockDashboard() {
 
       setPrediction(predictionResult);
 
-      // Update volume cache for alerts baseline
-      if (volumeData.volume !== null && volumeData.timestamp !== null) {
-        previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-      }
 
       console.log(`[Fetch Details] Successfully fetched details for ${symbol}. Price: ${priceData.price}, Volume: ${volumeData.volume}`);
 
@@ -240,7 +262,7 @@ export function StockDashboard() {
            priceUpdateIntervalRef.current = setInterval(() => {
                // Pass the symbol that this interval is for
                fetchCurrentPriceAndVolume(symbol);
-           }, UPDATE_INTERVAL_MS);
+           }, PRICE_UPDATE_INTERVAL_MS);
        } else {
             console.log(`[Fetch Details] Symbol changed during fetch or no symbol selected. Not starting interval.`);
             // Ensure interval is cleared if symbol is now empty
@@ -262,23 +284,23 @@ export function StockDashboard() {
       const alertPromises = NIFTY_100_SYMBOLS.map(async (symbol) => {
         try {
           const volumeData = await getStockVolume(symbol);
-          const previousData = previousVolumes[symbol] || { volume: null, timestamp: null };
+          const previousData = previousVolumes[symbol]; // Get cached volume
           let volumeChangePercent: number | undefined = undefined;
 
-          if (previousData.volume !== null && volumeData.volume !== null && previousData.volume !== 0 && volumeData.volume !== previousData.volume) {
+          if (previousData?.volume !== null && previousData?.volume !== undefined && volumeData.volume !== null && volumeData.volume !== undefined && previousData.volume !== 0) {
             volumeChangePercent = ((volumeData.volume - previousData.volume) / previousData.volume) * 100;
           }
 
           // Important: Do NOT update previousVolumes here for alerts.
-          // The price/volume interval updates it. Alerts compare against the last known volume.
+          // The price/volume interval updates it when fetching price. Alerts compare current volume against the last known cached volume.
 
           return {
             symbol: symbol,
             name: '', // Fetch name on demand later
-            price: null,
-            volume: volumeData.volume,
-            timestamp: volumeData.timestamp,
-            volumeChangePercent: volumeChangePercent,
+            price: null, // Not needed for volume alerts display
+            volume: volumeData.volume, // Current fetched volume
+            timestamp: volumeData.timestamp, // Timestamp of current volume fetch
+            volumeChangePercent: volumeChangePercent, // Calculated change %
           };
         } catch (error) {
           // console.error(`[Alerts] Error fetching volume for ${symbol}:`, error);
@@ -351,16 +373,21 @@ export function StockDashboard() {
   useEffect(() => {
     const fetchInitialVolumes = async () => {
         console.log("[Alerts Effect] Fetching initial volumes for alert baseline...");
+        setIsLoadingAlerts(true); // Show loading while fetching initial state
         await Promise.all(NIFTY_100_SYMBOLS.map(async (symbol) => {
             try {
                 const volumeData = await getStockVolume(symbol);
                 if (volumeData.volume !== null && volumeData.timestamp !== null) {
-                   previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
+                   // Only store initial volume if not already present from a previous session/load
+                   if (!previousVolumes[symbol]) {
+                       previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
+                   }
                 }
             } catch { /* ignore errors on initial fetch */ }
         }));
-        console.log("[Alerts Effect] Initial volumes fetched. Running first alert check.");
-        checkVolumeAlerts(); // Run check once after initial load
+        console.log("[Alerts Effect] Initial volumes fetched/verified. Running first alert check.");
+        await checkVolumeAlerts(); // Run check once after initial load (await it)
+        setIsLoadingAlerts(false); // Hide loading after first check
     };
     fetchInitialVolumes();
 
@@ -369,7 +396,7 @@ export function StockDashboard() {
     if (alertCheckIntervalRef.current) {
         clearInterval(alertCheckIntervalRef.current); // Clear previous if any
     }
-    alertCheckIntervalRef.current = setInterval(checkVolumeAlerts, 60000 * 5); // Check every 5 minutes
+    alertCheckIntervalRef.current = setInterval(checkVolumeAlerts, ALERT_CHECK_INTERVAL_MS);
 
     // Cleanup alert interval on component unmount
     return () => {
@@ -390,6 +417,7 @@ export function StockDashboard() {
                    label: `${symbol.replace('.NS', '')} (${await getStockName(symbol)})`,
                }))
            );
+           // Sort options alphabetically by label
            options.sort((a, b) => a.label.localeCompare(b.label));
            setStockOptions(options);
        };
@@ -400,19 +428,22 @@ export function StockDashboard() {
   // --- Event Handlers ---
 
   const handleStockChange = (value: string) => {
+    // Value from combobox is the stock symbol (e.g., RELIANCE.NS)
     if (NIFTY_100_SYMBOLS.includes(value)) {
         if (value !== selectedStockSymbol) {
             console.log(`[Handler] Stock changed to: ${value}`);
             setSelectedStockSymbol(value);
-            setActiveChartView('daily'); // Reset view
+            setActiveChartView('daily'); // Reset view to daily when changing stock
             // fetchStockDetails is triggered by the useEffect watching selectedStockSymbol
         }
     } else if (value === "") {
-        console.log(`[Handler] Stock selection cleared.`);
+        // Handle deselection or invalid value if necessary
+        console.log(`[Handler] Stock selection cleared or invalid.`);
         setSelectedStockSymbol("");
         // useEffect will handle cleanup and state reset
     }
   };
+
 
   const handleChartViewChange = (value: string) => {
       setActiveChartView(value as ChartView);
@@ -501,15 +532,16 @@ export function StockDashboard() {
       <header className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
         <h1 className="text-3xl font-bold text-primary">StockVision Dashboard</h1>
          <div className="w-full md:w-auto">
+            {/* Updated Combobox usage */}
            <Combobox
              options={stockOptions}
              value={selectedStockSymbol}
              onValueChange={handleStockChange}
-             placeholder="Search or select stock..."
+             placeholder="Search or select stock..." // Updated placeholder
              searchPlaceholder="Search stock name/symbol..."
              emptyText="No matching stock found."
-             className="w-full md:w-[280px] bg-card shadow-sm"
-             popoverClassName="w-[--radix-popover-trigger-width]"
+             className="w-full md:w-[280px] bg-card shadow-sm" // Adjust width as needed
+             popoverClassName="w-[--radix-popover-trigger-width]" // Makes popover same width as trigger
            />
          </div>
       </header>
@@ -581,5 +613,3 @@ export function StockDashboard() {
     </div>
   );
 }
-
-    
