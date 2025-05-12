@@ -2,9 +2,9 @@
 "use client"
 
 import * as React from 'react';
-import type { StockInfo } from '@/types';
+import type { StockInfo } from '@/types'; // StockInfo now includes sustainedBuyingPrediction
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertTriangle, BarChartBig, Search, TrendingUp } from 'lucide-react'; // Changed icon
+import { AlertTriangle, BarChartBig, Search, TrendingUp, Brain } from 'lucide-react'; // Added Brain icon
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +27,6 @@ interface SustainedBuyingAlertsProps {
 export function SustainedBuyingAlerts({ alerts, isLoading, className }: SustainedBuyingAlertsProps) {
   const [searchTerm, setSearchTerm] = React.useState('');
 
-  // Filter alerts based on search term (symbol or name)
   const filteredAlerts = React.useMemo(() => {
     if (!searchTerm) {
       return alerts;
@@ -39,13 +38,11 @@ export function SustainedBuyingAlerts({ alerts, isLoading, className }: Sustaine
     );
   }, [alerts, searchTerm]);
 
-  // Sustained buying alerts should always have positive volume change
   const renderAlertIcon = () => {
     return <TrendingUp className="h-5 w-5 text-green-600" />;
   };
 
   const getBadgeClasses = (): string => {
-     // Always positive for sustained buying
      return "bg-green-100 text-green-800 border-green-300";
   }
 
@@ -55,12 +52,12 @@ export function SustainedBuyingAlerts({ alerts, isLoading, className }: Sustaine
 
   return (
     <Card className={cn("shadow-md", className)}>
-      <CardHeader className="pb-4"> {/* Adjust padding */}
+      <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2">
-          <BarChartBig className="text-primary" /> {/* Changed Icon */}
+          <BarChartBig className="text-primary" />
           Sustained High Buying Alerts
         </CardTitle>
-        <CardDescription>Stocks with high buying volume (&gt;50% increase) sustained for 10+ minutes.</CardDescription>
+        <CardDescription>Stocks with high buying volume (&gt;50% increase) sustained for 10+ minutes, with AI price rise prediction.</CardDescription>
         <div className="relative mt-2">
            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
            <Input
@@ -68,54 +65,93 @@ export function SustainedBuyingAlerts({ alerts, isLoading, className }: Sustaine
              placeholder="Search alerts by symbol/name..."
              value={searchTerm}
              onChange={handleSearchChange}
-             className="pl-8 w-full bg-card border shadow-sm" // Ensure input is styled well
+             className="pl-8 w-full bg-card border shadow-sm"
              aria-label="Search sustained buying alerts"
            />
         </div>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="h-[250px] pr-4">
+        <ScrollArea className="h-[300px] pr-4"> {/* Increased height slightly */}
           {isLoading ? (
             <div className="space-y-4">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="p-3 rounded-md border space-y-2">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Skeleton className="h-5 w-5 rounded-full" />
+                            <div>
+                                <Skeleton className="h-4 w-20 mb-1" />
+                                <Skeleton className="h-3 w-24" />
+                            </div>
+                        </div>
+                        <Skeleton className="h-5 w-16" />
+                    </div>
+                    <Skeleton className="h-3 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                </div>
+              ))}
             </div>
           ) : filteredAlerts.length > 0 ? (
             <ul className="space-y-3">
               {filteredAlerts.map((alert) => (
-                <li key={alert.symbol} className="flex items-center justify-between p-3 rounded-md border bg-card hover:bg-muted/50 transition-colors">
-                   <TooltipProvider delayDuration={100}>
-                      <Tooltip>
-                          <TooltipTrigger asChild>
-                              <div className="flex items-center gap-3 cursor-help">
-                                  {renderAlertIcon()}
-                                  <div>
-                                  <p className="font-medium text-sm">{alert.symbol.replace('.NS', '')}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                      {alert.timestamp ? formatDistanceToNowStrict(alert.timestamp, { addSuffix: true }) : 'Recent'}
-                                  </p>
+                <li key={alert.symbol} className="p-3 rounded-md border bg-card hover:bg-muted/50 transition-colors">
+                   <div className="flex items-center justify-between mb-2">
+                       <TooltipProvider delayDuration={100}>
+                          <Tooltip>
+                              <TooltipTrigger asChild>
+                                  <div className="flex items-center gap-3 cursor-help">
+                                      {renderAlertIcon()}
+                                      <div>
+                                      <p className="font-medium text-sm">{alert.symbol.replace('.NS', '')}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                          {alert.timestamp ? formatDistanceToNowStrict(alert.timestamp, { addSuffix: true }) : 'Recent'}
+                                      </p>
+                                      </div>
                                   </div>
-                              </div>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" align="start">
-                              <p>{alert.name}</p>
-                              <p>Current Vol: {alert.volume?.toLocaleString('en-IN') ?? 'N/A'}</p>
-                              {alert.volumeChangePercent !== undefined && (
-                                <p>Change: +{alert.volumeChangePercent.toFixed(1)}%</p> // Always positive
-                              )}
-                          </TooltipContent>
-                      </Tooltip>
-                   </TooltipProvider>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" align="start">
+                                  <p>{alert.name}</p>
+                                  <p>Current Vol: {alert.volume?.toLocaleString('en-IN') ?? 'N/A'}</p>
+                                  {alert.volumeChangePercent !== undefined && (
+                                    <p>Change: +{alert.volumeChangePercent.toFixed(1)}%</p>
+                                  )}
+                              </TooltipContent>
+                          </Tooltip>
+                       </TooltipProvider>
 
-                   <Badge
-                      variant="default" // Always positive style
-                      className={cn(getBadgeClasses())}
-                    >
-                      {alert.volumeChangePercent !== undefined
-                        ? `+${alert.volumeChangePercent.toFixed(1)}%` // Always positive
-                        : 'N/A'}
-                    </Badge>
+                       <Badge
+                          variant="default"
+                          className={cn(getBadgeClasses())}
+                        >
+                          {alert.volumeChangePercent !== undefined
+                            ? `+${alert.volumeChangePercent.toFixed(1)}%`
+                            : 'N/A'}
+                        </Badge>
+                   </div>
+                   {/* AI Prediction Section */}
+                   <div className="mt-1 pt-2 border-t border-border/50">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                            <Brain className="h-3.5 w-3.5 text-primary" />
+                            <span>AI 5-Day Outlook:</span>
+                        </div>
+                        {alert.sustainedBuyingPrediction?.isLoading ? (
+                            <div className="space-y-1.5">
+                                <Skeleton className="h-3 w-3/4" />
+                                <Skeleton className="h-3 w-1/2" />
+                            </div>
+                        ) : alert.sustainedBuyingPrediction ? (
+                            <>
+                                <p className="text-sm font-semibold text-primary">
+                                    {alert.sustainedBuyingPrediction.predictedRisePercentage}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {alert.sustainedBuyingPrediction.analysis}
+                                </p>
+                            </>
+                        ) : (
+                            <p className="text-xs text-muted-foreground italic">Prediction pending...</p>
+                        )}
+                   </div>
                 </li>
               ))}
             </ul>

@@ -10,6 +10,7 @@ export interface StockInfo {
   volume: number | null;
   timestamp: Date | null;
   volumeChangePercent?: number; // Optional: Calculated percentage change for alerts
+  sustainedBuyingPrediction?: SustainedBuyingPrediction; // Optional: AI prediction for sustained buying
 }
 
 /**
@@ -61,4 +62,13 @@ export interface IntradayStockDataPoint {
  symbol: string;
  timestamp: Date; // Full Date object
  price: number; // Price in INR
+}
+
+/**
+ * Represents the AI prediction for sustained buying scenarios.
+ */
+export interface SustainedBuyingPrediction {
+  predictedRisePercentage: string;
+  analysis: string;
+  isLoading: boolean; // To show loading state for this specific prediction
 }
