@@ -2,7 +2,7 @@
 'use server';
 /**
  * @fileOverview Predicts the potential percentage rise of a stock over the next 5 trading days,
- * considering recent sustained high buying volume and historical data.
+ * considering recent sustained high buying volume, historical data, and world scenario.
  *
  * - predictSustainedBuyingRise - A function that handles the prediction process.
  * - PredictSustainedBuyingRiseInput - The input type for the predictSustainedBuyingRise function.
@@ -18,13 +18,14 @@ const PredictSustainedBuyingRiseInputSchema = z.object({
   currentPrice: z.number().describe('The current market price of the stock in INR.'),
   recentVolumeIncreasePercent: z.number().describe('The recent percentage increase in volume that triggered the sustained buying alert (e.g., 65.5 for a 65.5% increase).'),
   sustainedDurationMinutes: z.number().describe('The minimum duration in minutes for which high buying volume has been sustained to trigger this alert (e.g., 10).'),
+  worldScenario: z.string().optional().describe('A summary of current global economic and political news relevant to market conditions.'),
 });
 export type PredictSustainedBuyingRiseInput = z.infer<typeof PredictSustainedBuyingRiseInputSchema>;
 
 const PredictSustainedBuyingRiseOutputSchema = z.object({
   symbol: z.string().describe('The stock ticker symbol for which the prediction was made.'),
   predictedRisePercentage: z.string().describe('Predicted percentage rise in stock price over the next 5 trading days (e.g., "2-4%", "+5%", "around 3.2%"). Must be a quantitative prediction. If prediction is not possible or data is insufficient, state "N/A" or "Uncertain".'),
-  analysis: z.string().describe('A brief (1-2 sentences) analysis supporting the prediction, considering historical data and recent sustained high buying volume. If prediction is "N/A", explain why.'),
+  analysis: z.string().describe('A brief (1-2 sentences) analysis supporting the prediction, considering historical data, recent sustained high buying volume, and world scenario. If prediction is "N/A", explain why.'),
 });
 export type PredictSustainedBuyingRiseOutput = z.infer<typeof PredictSustainedBuyingRiseOutputSchema>;
 
@@ -50,13 +51,18 @@ Sustained High Volume Duration: At least {{sustainedDurationMinutes}} minutes.
 Historical Data (last 1-2 months, daily closing price and volume in INR):
 {{{historicalData}}}
 
-Based on this significant and sustained buying pressure, coupled with the provided historical context (trends, support/resistance evident in data, volatility), predict the potential percentage rise for {{symbol}} over the **next 5 trading days**.
+{{#if worldScenario}}
+Also consider the following brief global context if it might influence short-term sentiment:
+{{{worldScenario}}}
+{{/if}}
+
+Based on this significant and sustained buying pressure, coupled with the provided historical context (trends, support/resistance evident in data, volatility), and the global context (if provided), predict the potential percentage rise for {{symbol}} over the **next 5 trading days**.
 
 Your prediction for the rise must be quantitative (e.g., "2-4%", "+5%", "around 3.2%").
 If the data is insufficient or trends are too contradictory to make a confident quantitative prediction, output "Uncertain" or "N/A" for predictedRisePercentage and explain briefly in the analysis.
 Provide a concise (1-2 sentences) analysis supporting your prediction.
 Your entire output must be in the specified JSON format.
-Focus strictly on the provided data. Do not use external knowledge.
+Focus strictly on the provided data. Do not use external knowledge beyond general market understanding.
 `,
 });
 
@@ -82,7 +88,7 @@ const predictSustainedBuyingRiseFlow = ai.defineFlow<
     }
     
     return {
-        symbol: input.symbol, // Ensure symbol is always returned from input
+        symbol: input.symbol,
         predictedRisePercentage: output.predictedRisePercentage,
         analysis: output.analysis,
     };

@@ -1,7 +1,7 @@
 
 'use server';
 /**
- * @fileOverview Predicts the likely future price direction (increase/decrease) of a stock.
+ * @fileOverview Predicts the likely future price direction (increase/decrease) of a stock, considering world scenario.
  *
  * - predictStockFutureChange - A function that handles the stock future price change prediction.
  * - PredictStockFutureChangeInput - The input type for the predictStockFutureChange function.
@@ -15,6 +15,7 @@ import type { HistoricalStockDataPoint, StockFutureChangePrediction as PredictSt
 
 const PredictStockFutureChangeInputSchema = z.object({
   symbol: z.string().describe('The stock ticker symbol (e.g., RELIANCE.NS).'),
+  worldScenario: z.string().optional().describe('A summary of current global economic and political news relevant to market conditions.'),
 });
 export type PredictStockFutureChangeInput = z.infer<typeof PredictStockFutureChangeInputSchema>;
 
@@ -36,12 +37,17 @@ const prompt = ai.definePrompt({
       symbol: z.string().describe('The stock ticker symbol.'),
       historicalData: z.string().describe('Historical daily closing stock prices (INR) over the last two years as a JSON string array of objects: [{date: "YYYY-MM-DD", close: number}].'),
       latestPrice: z.number().describe('The latest known closing price of the stock in INR.'),
+      worldScenario: z.string().optional().describe('A summary of current global economic and political news relevant to market conditions.'),
     }),
   },
   output: {
     schema: PredictStockFutureChangeOutputSchema,
   },
   prompt: `You are a financial analyst. Based on the provided historical daily closing stock data and the latest price for {{symbol}}, predict whether the stock price is likely to increase or decrease over the next two months.
+  {{#if worldScenario}}
+  Consider the following global context in your analysis:
+  {{{worldScenario}}}
+  {{/if}}
 
   Latest Closing Price: ₹{{{latestPrice}}}
   Historical Daily Closing Prices (Last 2 Years, INR):
@@ -49,7 +55,7 @@ const prompt = ai.definePrompt({
 
   Your prediction should:
   1. State the likely direction as 'Likely Increase', 'Likely Decrease', or 'Uncertain'.
-  2. Provide a brief (1-2 sentences) rationale for your prediction, considering trends, volatility, and key support/resistance levels from the data.
+  2. Provide a brief (1-2 sentences) rationale for your prediction, considering trends, volatility, key support/resistance levels from the data, and the impact of the world scenario if provided.
   3. Ensure the output is in the specified JSON format.
   `,
 });
@@ -83,6 +89,7 @@ const predictStockFutureChangeFlow = ai.defineFlow<
       symbol: input.symbol,
       historicalData: historicalDataString,
       latestPrice: latestPrice,
+      worldScenario: input.worldScenario,
     });
 
     if (!output) {
