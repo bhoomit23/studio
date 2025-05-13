@@ -1,4 +1,5 @@
 
+import type { BollingerBands as BollingerBandsTypeFromService } from '@/services/technical-indicators';
 
 /**
  * Represents real-time or latest fetched information for a stock.
@@ -11,6 +12,7 @@ export interface StockInfo {
   timestamp: Date | null;
   volumeChangePercent?: number; // Optional: Calculated percentage change for alerts
   sustainedBuyingPrediction?: SustainedBuyingPrediction; // Optional: AI prediction for sustained buying
+  bollingerBands?: BollingerBandsTypeFromService | null; // Optional: Bollinger Bands data
 }
 
 /**
@@ -72,3 +74,16 @@ export interface SustainedBuyingPrediction {
   analysis: string;
   isLoading: boolean; // To show loading state for this specific prediction
 }
+
+/**
+ * Represents the output structure of the AI stock future change prediction flow.
+ */
+export interface StockFutureChangePrediction {
+  symbol: string;
+  direction: 'Likely Increase' | 'Likely Decrease' | 'Uncertain' | string; // string for fallback
+  rationale: string;
+}
+
+
+// Re-export BollingerBands type from the service to be used in components
+export type BollingerBands = BollingerBandsTypeFromService;
