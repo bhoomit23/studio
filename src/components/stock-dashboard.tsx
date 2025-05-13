@@ -8,7 +8,6 @@ import { StockChart } from '@/components/stock-chart';
 import { StockPrediction } from '@/components/stock-prediction';
 import { StockAlerts } from '@/components/stock-alerts';
 import { SustainedBuyingAlerts } from '@/components/sustained-buying-alerts';
-import { StockBollingerBandAlerts } from '@/components/stock-bollinger-band-alerts';
 import { StockFuturePrediction } from '@/components/stock-future-prediction'; // New component
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button"; // Import Button
@@ -24,7 +23,6 @@ import { getHistoricalStockData as fetchHistoricalData, getHistoricalIntradaySto
 import { format } from 'date-fns';
 import { MONITORED_STOCKS } from '@/lib/monitored_stocks';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { calculateBollingerBands, type BollingerBands } from '@/services/technical-indicators';
 
 
 const getStockName = async (symbol: string): Promise<string> => {
@@ -229,7 +227,6 @@ export function StockDashboard() {
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [volumeChangeAlerts, setVolumeChangeAlerts] = useState<StockInfo[]>([]);
   const [sustainedBuyingAlerts, setSustainedBuyingAlerts] = useState<StockInfo[]>([]);
-  const [bollingerBandAlerts, setBollingerBandAlerts] = useState<StockInfo[]>([]);
 
   const [isLoadingInfo, setIsLoadingInfo] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
@@ -431,7 +428,6 @@ export function StockDashboard() {
     setIsLoadingAlerts(true);
     const currentInstantAlerts: StockInfo[] = [];
     const identifiedSustainedAlerts: StockInfo[] = [];
-    const currentBollingerBandAlerts: StockInfo[] = [];
     const now = new Date();
 
     try {
@@ -448,26 +444,6 @@ export function StockDashboard() {
             volumeChangePercent = ((volumeData.volume - previousData.volume) / previousData.volume) * 100;
           }
 
-          let bollingerBands: BollingerBands | null = null;
-          let isBelowLowerBand = false;
-          if (priceData.price !== null) {
-            const today = new Date();
-            const sixtyDaysAgo = new Date(today);
-            sixtyDaysAgo.setDate(today.getDate() - 60); 
-            const yesterday = new Date(today);
-            yesterday.setDate(today.getDate() - 1);
-
-            const histDataPoints: HistoricalStockDataPoint[] = await fetchHistoricalData(symbol, sixtyDaysAgo, yesterday);
-            if (histDataPoints.length >= 20) { 
-                const closingPrices = histDataPoints.map(p => p.close);
-                const pricesForBB = [...closingPrices, priceData.price];
-                bollingerBands = calculateBollingerBands(pricesForBB, 20, 2);
-                if (bollingerBands && bollingerBands.lowerBand !== null && priceData.price < bollingerBands.lowerBand) {
-                    isBelowLowerBand = true;
-                }
-            }
-          }
-
           return {
             symbol: symbol,
             name: '',
@@ -475,8 +451,6 @@ export function StockDashboard() {
             volume: volumeData.volume,
             timestamp: volumeData.timestamp, 
             volumeChangePercent: volumeChangePercent,
-            isBelowLowerBand: isBelowLowerBand, 
-            bollingerBands: bollingerBands, 
           };
         } catch (error) {
           console.warn(`[Alerts] Failed to process ${symbol} for alerts:`, error);
@@ -485,7 +459,7 @@ export function StockDashboard() {
       });
 
       const results = await Promise.all(alertPromises);
-      const validResults = results.filter((alert): alert is StockInfo & { isBelowLowerBand?: boolean, bollingerBands?: BollingerBands | null } => alert !== null);
+      const validResults = results.filter((alert): alert is StockInfo => alert !== null);
       const significantChangeThreshold = 50;
 
       validResults.forEach(alert => {
@@ -519,16 +493,12 @@ export function StockDashboard() {
              }
         }
 
-        if (alert.isBelowLowerBand) {
-            currentBollingerBandAlerts.push(alert);
-        }
-
         if (alert.volume !== null && alert.timestamp !== null) {
             previousVolumes[alert.symbol] = { volume: alert.volume, timestamp: alert.timestamp };
         }
       });
 
-      const allAlertsToFetchNames = [...currentInstantAlerts, ...identifiedSustainedAlerts, ...currentBollingerBandAlerts];
+      const allAlertsToFetchNames = [...currentInstantAlerts, ...identifiedSustainedAlerts];
       const uniqueSymbolsToFetchNames = Array.from(new Set(allAlertsToFetchNames.map(a => a.symbol)));
       const namesMap = new Map<string, string>();
       await Promise.all(uniqueSymbolsToFetchNames.map(async (symbol) => {
@@ -549,7 +519,6 @@ export function StockDashboard() {
 
       const instantAlertsWithNames = populateNames(currentInstantAlerts);
       const sustainedAlertsWithNamesAndLoading = populateNames(identifiedSustainedAlerts);
-      const bollingerAlertsWithNames = populateNames(currentBollingerBandAlerts);
 
 
       instantAlertsWithNames.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
@@ -557,7 +526,6 @@ export function StockDashboard() {
       
       setVolumeChangeAlerts(instantAlertsWithNames);
       setSustainedBuyingAlerts(sustainedAlertsWithNamesAndLoading);
-      setBollingerBandAlerts(bollingerAlertsWithNames);
 
 
     } catch (error) {
@@ -973,9 +941,9 @@ export function StockDashboard() {
            />
            <StockAlerts alerts={volumeChangeAlerts} isLoading={isLoadingAlerts} className="shadow-md"/>
            <SustainedBuyingAlerts alerts={sustainedBuyingAlerts} isLoading={isLoadingAlerts} className="shadow-md"/>
-           <StockBollingerBandAlerts alerts={bollingerBandAlerts} isLoading={isLoadingAlerts} className="shadow-md" />
         </div>
       </div>
     </div>
   );
 }
+
