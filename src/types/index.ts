@@ -1,4 +1,5 @@
 
+
 /**
  * Represents real-time or latest fetched information for a stock.
  */
@@ -30,8 +31,6 @@ export interface IntradayStockData {
   fullTimestamp: Date; // Keep the full Date object for tooltips etc.
   price: number; // Price in INR at that timestamp
 }
-
-// PredictionResult type removed as it's no longer used
 
 /**
  * Represents the full historical data point structure from the service (daily).
@@ -94,4 +93,42 @@ export interface NiftyOptionChainData {
   underlyingValue: number | null; // e.g., Nifty Spot price
   expiryDate: string | null;
   data: NiftyOptionChainEntry[];
+}
+
+/**
+ * Input for the PCR Direction Prediction AI Flow.
+ */
+export interface PcrDirectionPredictionInput {
+  currentOverallPcr: number;
+  niftySpotPrice: number;
+  highestCallOIStrike: number | null;
+  highestPutOIStrike: number | null;
+  totalCallOI: number;
+  totalPutOI: number;
+  marketSentiment: string; // General market sentiment
+}
+
+/**
+ * Output structure for a single day's PCR prediction.
+ */
+export interface PcrDayPrediction {
+  direction: 'Increase' | 'Decrease' | 'Stable' | 'Uncertain';
+  rationale: string;
+}
+
+/**
+ * Output for the PCR Direction Prediction AI Flow.
+ */
+export interface PcrDirectionPredictionOutput {
+  next2Days: PcrDayPrediction;
+  next3Days: PcrDayPrediction;
+}
+
+/**
+ * State for storing PCR prediction in the component.
+ */
+export interface PcrPredictionState {
+  prediction: PcrDirectionPredictionOutput | null;
+  isLoading: boolean;
+  error: string | null;
 }
