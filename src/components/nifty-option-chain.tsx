@@ -25,6 +25,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, TrendingUp, TrendingDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+const REFRESH_INTERVAL_MS = 30000; // 30 seconds
+
 const ChangeOICell: React.FC<{ value: number | null }> = ({ value }) => {
   if (value === null || value === undefined) return <TableCell className="text-right">-</TableCell>;
   const color = value > 0 ? 'text-green-600' : value < 0 ? 'text-red-600' : 'text-muted-foreground';
@@ -53,24 +55,34 @@ export function NiftyOptionChain() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const data = await getNiftyOptionChain();
-        setOptionChainData(data);
-      } catch (err) {
-        console.error("Error fetching Nifty Option Chain:", err);
-        setError("Failed to load option chain data. Please try again later.");
-      } finally {
-        setIsLoading(false);
-      }
+  const fetchData = async () => {
+    // Don't set isLoading to true on subsequent fetches if data already exists,
+    // to avoid full skeleton screen on refresh.
+    if (!optionChainData) {
+      setIsLoading(true);
     }
-    fetchData();
-  }, []);
+    setError(null);
+    try {
+      const data = await getNiftyOptionChain();
+      setOptionChainData(data);
+    } catch (err) {
+      console.error("Error fetching Nifty Option Chain:", err);
+      setError("Failed to load option chain data. Please try again later.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-  if (isLoading) {
+  useEffect(() => {
+    fetchData(); // Initial fetch
+
+    const intervalId = setInterval(fetchData, REFRESH_INTERVAL_MS);
+
+    return () => clearInterval(intervalId); // Cleanup interval on component unmount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty dependency array ensures this runs once on mount and cleans up on unmount
+
+  if (isLoading && !optionChainData) { // Only show full skeleton on initial load
     return (
       <Card className="shadow-md">
         <CardHeader>
@@ -86,7 +98,7 @@ export function NiftyOptionChain() {
     );
   }
 
-  if (error) {
+  if (error && !optionChainData) { // Show prominent error if initial load fails
     return (
       <Card className="shadow-md">
         <CardHeader>
@@ -130,6 +142,8 @@ export function NiftyOptionChain() {
           Displaying Open Interest (OI) and Change in OI for Nifty options.
           {optionChainData.underlyingValue && ` Nifty Spot: ${optionChainData.underlyingValue.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}.`}
           {optionChainData.expiryDate && ` Expiry: ${optionChainData.expiryDate}.`}
+          {isLoading && <span className="text-sm text-muted-foreground ml-2">(Refreshing...)</span>}
+          {error && <span className="text-sm text-destructive ml-2">(Error refreshing. Retrying...)</span>}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -154,7 +168,12 @@ export function NiftyOptionChain() {
                     key={item.strikePrice} 
                     className={cn(
                         item.strikePrice === atmStrike ? 'bg-accent/50' : '',
-                        optionChainData.underlyingValue && item.strikePrice < optionChainData.underlyingValue ? 'bg-green-500/5' : 'bg-red-500/5' // Simplified ITM/OTM coloring based on spot
+                        // Simplified ITM/OTM coloring based on spot
+                        // For Calls: strike < spot is ITM (greenish)
+                        // For Puts: strike > spot is ITM (greenish)
+                        // We'll apply a general row background that's slightly different for OTM vs ITM areas based on strike vs spot
+                        // This is a very basic visual cue.
+                        optionChainData.underlyingValue && item.strikePrice < optionChainData.underlyingValue ? 'bg-green-500/5' : 'bg-red-500/5' 
                     )}
                 >
                   {/* Calls Side */}
@@ -182,3 +201,4 @@ export function NiftyOptionChain() {
     </Card>
   );
 }
+
