@@ -72,32 +72,13 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   mockEntries.sort((a,b) => a.strikePrice - b.strikePrice);
 
   const today = new Date();
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
-  
-  let expiry = new Date(currentYear, currentMonth, 1); // Start with first day of current month
-  let thursdaysFound = 0;
-  
-  // Find the last Thursday of the current month, or if too close/past, the next suitable one
-  // Typically weekly expiries, then monthly. We'll simplify to find a plausible upcoming Thursday.
-  
-  // Iterate to find the *next* Thursday (could be this week or next)
-  // Or find the last Thursday of the current month if it's sufficiently far out
-  let targetExpiry = new Date(today);
-  targetExpiry.setDate(today.getDate() + ((4 - today.getDay() + 7) % 7)); // Next Thursday (or today if Thursday)
-  
-  if ((targetExpiry.getTime() - today.getTime()) / (1000 * 3600 * 24) < 2) { // If next Thursday is less than 2 days away
-    targetExpiry.setDate(targetExpiry.getDate() + 7); // Go to the Thursday after that
-  }
+  const currentDay = today.getDay(); // Sunday is 0, Monday is 1, ..., Thursday is 4, Saturday is 6
 
-  // As a fallback, try to find last Thursday of the current month if it's further out
-  let lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
-  let lastThursdayOfMonth = new Date(lastDayOfMonth);
-  lastThursdayOfMonth.setDate(lastDayOfMonth.getDate() - (lastDayOfMonth.getDay() - 4 + 7) % 7);
-
-  if (lastThursdayOfMonth > targetExpiry && (lastThursdayOfMonth.getTime() - today.getTime()) / (1000 * 3600 * 24) >=2 ) {
-    targetExpiry = lastThursdayOfMonth;
-  }
+  const daysUntilNextThursday = (4 - currentDay + 7) % 7;
+  
+  const targetExpiry = new Date(today);
+  targetExpiry.setDate(today.getDate() + daysUntilNextThursday);
+  targetExpiry.setHours(15, 30, 0, 0); // Typically EOD for expiry, can adjust if needed for display
 
 
   return {
