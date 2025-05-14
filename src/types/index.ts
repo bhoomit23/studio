@@ -1,5 +1,6 @@
 
 
+
 /**
  * Represents real-time or latest fetched information for a stock.
  */
@@ -82,3 +83,24 @@ export interface StockFutureChangePrediction {
   rationale: string;
 }
 
+/**
+ * Represents a single row in the Nifty Option Chain.
+ */
+export interface NiftyOptionChainEntry {
+  strikePrice: number;
+  callOI: number | null;
+  callChangeOI: number | null;
+  callLTP: number | null;
+  putOI: number | null;
+  putChangeOI: number | null;
+  putLTP: number | null;
+}
+
+/**
+ * Represents the overall Nifty Option Chain data structure.
+ */
+export interface NiftyOptionChainData {
+  underlyingValue: number | null; // e.g., Nifty Spot price
+  expiryDate: string | null;
+  data: NiftyOptionChainEntry[];
+}
