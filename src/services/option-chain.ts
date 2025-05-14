@@ -45,7 +45,7 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, Math.random() * 300 + 200)); // 200-500ms delay
 
-  const niftySpot = 24730 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24730
+  const niftySpot = 24748 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24748
   const baseStrike = Math.floor(niftySpot / 50) * 50; // Base strike near spot, rounded to nearest 50
 
   const mockEntries: NiftyOptionChainEntry[] = [];
