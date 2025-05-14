@@ -767,40 +767,7 @@ export function StockDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-           <Card className="shadow-md">
-               <CardHeader>
-                   <CardTitle className="text-2xl">
-                      {isInitialLoading ? <Skeleton className="h-8 w-48" /> : `${displayedStockName} ${displayedStockSymbol ? `(${displayedStockSymbol})` : ''}`}
-                   </CardTitle>
-                   <CardDescription>
-                        {isInitialLoading ? <Skeleton className="h-4 w-64 mt-1" /> :
-                           selectedStockSymbol ? `Last updated: ${stockInfo?.timestamp ? format(stockInfo.timestamp, 'PPpp') : 'Fetching...'}` : 'Select a stock to view details.'
-                         }
-                   </CardDescription>
-               </CardHeader>
-               <CardContent className="grid grid-cols-2 gap-4 text-sm">
-                   <div>
-                       <p className="text-muted-foreground">Price (INR)</p>
-                       {isInitialLoading ? <Skeleton className="h-6 w-20 mt-1" /> :
-                           selectedStockSymbol && stockInfo ?
-                            <p className="font-semibold text-lg text-primary">
-                                {stockInfo.price !== null && stockInfo.price !== undefined ? `₹${stockInfo.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A'}
-                            </p>
-                           : <p className="font-semibold text-lg text-muted-foreground">{selectedStockSymbol ? 'N/A' : '-'}</p>
-                       }
-                   </div>
-                   <div>
-                       <p className="text-muted-foreground">Volume</p>
-                        {isInitialLoading ? <Skeleton className="h-6 w-24 mt-1" /> :
-                          selectedStockSymbol && stockInfo ?
-                           <p className="font-semibold text-lg">
-                               {stockInfo.volume !== null && stockInfo.volume !== undefined ? stockInfo.volume.toLocaleString('en-IN') : 'N/A'}
-                           </p>
-                           : <p className="font-semibold text-lg text-muted-foreground">{selectedStockSymbol ? 'N/A' : '-'}</p>
-                       }
-                   </div>
-               </CardContent>
-           </Card>
+           {/* Removed Stock Details Card */}
            
             <NiftyOptionChain />
         </div>
