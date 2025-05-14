@@ -45,7 +45,7 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, Math.random() * 300 + 200)); // 200-500ms delay
 
-  const niftySpot = 24748 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24748
+  const niftySpot = 24725 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24725
   const baseStrike = Math.floor(niftySpot / 50) * 50; // Base strike near spot, rounded to nearest 50
 
   const mockEntries: NiftyOptionChainEntry[] = [];
@@ -72,13 +72,19 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   mockEntries.sort((a,b) => a.strikePrice - b.strikePrice);
 
   const today = new Date();
-  const currentDay = today.getDay(); // Sunday is 0, Monday is 1, ..., Thursday is 4, Saturday is 6
+  // Calculate days until the next Thursday
+  // Sunday is 0, Monday is 1, ..., Thursday is 4, ..., Saturday is 6
+  const currentDay = today.getDay();
+  let daysUntilNextThursday = (4 - currentDay + 7) % 7;
+  if (daysUntilNextThursday === 0 && today.getHours() >= 16) { // If it's Thursday past market hours, aim for next week's Thursday
+    daysUntilNextThursday = 7;
+  }
 
-  const daysUntilNextThursday = (4 - currentDay + 7) % 7;
-  
+
   const targetExpiry = new Date(today);
   targetExpiry.setDate(today.getDate() + daysUntilNextThursday);
-  targetExpiry.setHours(15, 30, 0, 0); // Typically EOD for expiry, can adjust if needed for display
+  // Set expiry time to a typical market close time, e.g., 3:30 PM IST
+  targetExpiry.setHours(15, 30, 0, 0); 
 
 
   return {
@@ -87,4 +93,3 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
     data: mockEntries,
   };
 }
-

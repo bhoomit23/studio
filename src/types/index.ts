@@ -132,3 +132,11 @@ export interface PcrPredictionState {
   isLoading: boolean;
   error: string | null;
 }
+
+/**
+ * Represents an entry in the PCR history for the live chart.
+ */
+export interface PcrHistoryEntry {
+  time: string; // ISO string timestamp
+  pcr: number;
+}
