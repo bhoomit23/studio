@@ -13,10 +13,24 @@
 import type { NiftyOptionChainData, NiftyOptionChainEntry } from '@/types';
 
 // Helper function to generate mock data
-const generateMockOptionData = (strike: number, baseOI: number, baseChangeOI: number, type: 'call' | 'put') => {
-  const oi = Math.max(0, Math.floor(baseOI + (Math.random() - 0.5) * baseOI * 0.5)); // OI fluctuates by +/- 25%
-  const changeOI = Math.floor(baseChangeOI + (Math.random() - 0.5) * baseChangeOI * 2); // Change in OI fluctuates more widely
-  const ltp = Math.max(0.05, parseFloat((Math.random() * strike * 0.1).toFixed(2))); // LTP as a small fraction of strike
+const generateMockOptionData = (strike: number, baseOI: number, baseChangeOI: number, type: 'call' | 'put', niftySpot: number) => {
+  const distanceFromATM = Math.abs(strike - niftySpot);
+  const proximityFactor = Math.max(0.05, 1 - distanceFromATM / 1000); // OI higher closer to ATM
+  
+  const oi = Math.max(0, Math.floor(baseOI * proximityFactor + (Math.random() - 0.5) * baseOI * 0.3 * proximityFactor)); // OI fluctuates by +/- 15% of proximity adjusted base
+  const changeOI = Math.floor((Math.random() - 0.5) * baseChangeOI * 1.5 * proximityFactor); // Change in OI fluctuates more widely, also scaled by proximity
+  
+  // LTP logic: Higher for ITM, lower for OTM
+  let ltpBase;
+  if (type === 'call') {
+    ltpBase = Math.max(0.05, niftySpot - strike); // Intrinsic value
+  } else { // put
+    ltpBase = Math.max(0.05, strike - niftySpot); // Intrinsic value
+  }
+  // Add some time value, more for ATM options
+  const timeValueFactor = Math.max(0.1, 1 - distanceFromATM / 1500);
+  const ltp = Math.max(0.05, parseFloat((ltpBase + (Math.random() * 50 * timeValueFactor)).toFixed(2)));
+
   return { oi, changeOI, ltp };
 };
 
@@ -31,21 +45,17 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, Math.random() * 300 + 200)); // 200-500ms delay
 
-  const niftySpot = 23500 + (Math.random() - 0.5) * 100; // Nifty spot fluctuates around 23500
-  const baseStrike = Math.floor(niftySpot / 100) * 100; // Base strike near spot, rounded to nearest 100
+  const niftySpot = 24730 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24730
+  const baseStrike = Math.floor(niftySpot / 50) * 50; // Base strike near spot, rounded to nearest 50
 
   const mockEntries: NiftyOptionChainEntry[] = [];
-  const numStrikesToShow = 10; // Show 5 strikes above and 5 below ATM, approx
+  const numStrikesRange = 10; // Show 10 strikes above and 10 below ATM (total 21)
 
-  for (let i = -Math.floor(numStrikesToShow / 2); i <= Math.floor(numStrikesToShow / 2); i++) {
+  for (let i = -numStrikesRange; i <= numStrikesRange; i++) {
     const strikePrice = baseStrike + i * 50; // Common Nifty strike difference
 
-    // Simulate higher OI closer to ATM
-    const distanceFromATM = Math.abs(strikePrice - niftySpot);
-    const oiFactor = Math.max(0.1, 1 - distanceFromATM / (numStrikesToShow * 25)); // Attenuate OI further from ATM
-
-    const callMock = generateMockOptionData(strikePrice, 50000 * oiFactor, 10000 * oiFactor, 'call');
-    const putMock = generateMockOptionData(strikePrice, 45000 * oiFactor, 9000 * oiFactor, 'put');
+    const callMock = generateMockOptionData(strikePrice, 75000, 20000, 'call', niftySpot);
+    const putMock = generateMockOptionData(strikePrice, 70000, 18000, 'put', niftySpot);
 
     mockEntries.push({
       strikePrice: strikePrice,
@@ -58,29 +68,42 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
     });
   }
   
-  // Sort by strike price just in case
+  // Sort by strike price
   mockEntries.sort((a,b) => a.strikePrice - b.strikePrice);
 
   const today = new Date();
   const currentMonth = today.getMonth();
   const currentYear = today.getFullYear();
-  // Find the last Thursday of the current month (simplified expiry logic)
-  let lastThursday = new Date(currentYear, currentMonth + 1, 0); // Last day of current month
-  while (lastThursday.getDay() !== 4) { // 4 is Thursday
-    lastThursday.setDate(lastThursday.getDate() - 1);
+  
+  let expiry = new Date(currentYear, currentMonth, 1); // Start with first day of current month
+  let thursdaysFound = 0;
+  
+  // Find the last Thursday of the current month, or if too close/past, the next suitable one
+  // Typically weekly expiries, then monthly. We'll simplify to find a plausible upcoming Thursday.
+  
+  // Iterate to find the *next* Thursday (could be this week or next)
+  // Or find the last Thursday of the current month if it's sufficiently far out
+  let targetExpiry = new Date(today);
+  targetExpiry.setDate(today.getDate() + ((4 - today.getDay() + 7) % 7)); // Next Thursday (or today if Thursday)
+  
+  if ((targetExpiry.getTime() - today.getTime()) / (1000 * 3600 * 24) < 2) { // If next Thursday is less than 2 days away
+    targetExpiry.setDate(targetExpiry.getDate() + 7); // Go to the Thursday after that
   }
-  // If last Thursday is in the past or too close, take next month's last Thursday (very simplified)
-  if (lastThursday < today || (lastThursday.getTime() - today.getTime()) / (1000 * 3600 * 24) < 3 ) {
-    lastThursday = new Date(currentYear, currentMonth + 2, 0);
-    while (lastThursday.getDay() !== 4) {
-        lastThursday.setDate(lastThursday.getDate() - 1);
-    }
+
+  // As a fallback, try to find last Thursday of the current month if it's further out
+  let lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
+  let lastThursdayOfMonth = new Date(lastDayOfMonth);
+  lastThursdayOfMonth.setDate(lastDayOfMonth.getDate() - (lastDayOfMonth.getDay() - 4 + 7) % 7);
+
+  if (lastThursdayOfMonth > targetExpiry && (lastThursdayOfMonth.getTime() - today.getTime()) / (1000 * 3600 * 24) >=2 ) {
+    targetExpiry = lastThursdayOfMonth;
   }
 
 
   return {
     underlyingValue: parseFloat(niftySpot.toFixed(2)),
-    expiryDate: lastThursday.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric'}), // e.g., 25 Jul 2024
+    expiryDate: targetExpiry.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric'}), // e.g., 25 Jul 2024
     data: mockEntries,
   };
 }
+
