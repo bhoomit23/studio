@@ -164,35 +164,13 @@ export function NiftyOptionChain() {
             </TableHeader>
             <TableBody>
               {optionChainData.data.map((item: NiftyOptionChainEntry) => (
-                <TableRow 
-                    key={item.strikePrice} 
-                    className={cn(
-                        item.strikePrice === atmStrike ? 'bg-accent/50' : '',
-                        // Simplified ITM/OTM coloring based on spot
-                        // For Calls: strike < spot is ITM (greenish)
-                        // For Puts: strike > spot is ITM (greenish)
-                        // We'll apply a general row background that's slightly different for OTM vs ITM areas based on strike vs spot
-                        // This is a very basic visual cue.
-                        optionChainData.underlyingValue && item.strikePrice < optionChainData.underlyingValue ? 'bg-green-500/5' : 'bg-red-500/5' 
-                    )}
-                >
-                  {/* Calls Side */}
-                  <TableCell></TableCell> {/* Placeholder for CE specific data if any */}
-                  <ChangeOICell value={item.callChangeOI} />
-                  <OICell value={item.callOI} />
-                  <LTPCell value={item.callLTP} />
-
-                  {/* Strike Price */}
-                  <TableCell className="text-center font-semibold border-l border-r bg-muted/20">
-                    {item.strikePrice.toLocaleString('en-IN')}
-                  </TableCell>
-
-                  {/* Puts Side */}
-                  <LTPCell value={item.putLTP} />
-                  <OICell value={item.putOI} />
-                  <ChangeOICell value={item.putChangeOI} />
-                  <TableCell></TableCell> {/* Placeholder for PE specific data if any */}
-                </TableRow>
+                <TableRow
+                  key={item.strikePrice}
+                  className={cn(
+                      item.strikePrice === atmStrike ? 'bg-accent/50' : '',
+                      optionChainData.underlyingValue && item.strikePrice < optionChainData.underlyingValue ? 'bg-green-500/5' : 'bg-red-500/5'
+                  )}
+                ><TableCell /><ChangeOICell value={item.callChangeOI} /><OICell value={item.callOI} /><LTPCell value={item.callLTP} /><TableCell className="text-center font-semibold border-l border-r bg-muted/20">{item.strikePrice.toLocaleString('en-IN')}</TableCell><LTPCell value={item.putLTP} /><OICell value={item.putOI} /><ChangeOICell value={item.putChangeOI} /><TableCell /></TableRow>
               ))}
             </TableBody>
           </Table>
