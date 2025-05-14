@@ -1,6 +1,4 @@
 
-
-
 /**
  * Represents real-time or latest fetched information for a stock.
  */
@@ -33,14 +31,7 @@ export interface IntradayStockData {
   price: number; // Price in INR at that timestamp
 }
 
-
-/**
-* Represents the output structure of the AI stock price prediction flow.
-*/
-export interface PredictionResult {
-  symbol: string; // Ensure symbol is part of the prediction result type
-  prediction: string; // The textual prediction from the AI
-}
+// PredictionResult type removed as it's no longer used
 
 /**
  * Represents the full historical data point structure from the service (daily).
