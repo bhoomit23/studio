@@ -217,22 +217,21 @@ const previousVolumes: Record<string, { volume: number | null, timestamp: Date |
 let highBuyingVolumeStartTimes: Record<string, Date> = {};
 
 const SUSTAINED_BUYING_THRESHOLD_MINUTES = 10;
-const PRICE_UPDATE_INTERVAL_MS = 1000; 
+const PRICE_UPDATE_INTERVAL_MS = 60000 * 5; // Reduced frequency for main selected stock, as detailed chart fetches its own
 const ALERT_CHECK_INTERVAL_MS = 60000 * 1; 
-const MAX_VOLUME_HISTORY_POINTS = 150; 
+const MAX_VOLUME_HISTORY_POINTS = 150; // Max points for the `volumeHistory` state if used by anything other than VolumeLineChart
 
 export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(MONITORED_STOCKS[0]);
-  // stockInfo is not actively used for display anymore but kept for potential future use or if direct selection detail is re-added
-  // const [stockInfo, setStockInfo] = useState<StockInfo | null>(null); 
   const [volumeChangeAlerts, setVolumeChangeAlerts] = useState<StockInfo[]>([]);
   const [sustainedBuyingAlerts, setSustainedBuyingAlerts] = useState<StockInfo[]>([]);
-  const [strongBuySignalAlerts, setStrongBuySignalAlerts] = useState<StockInfo[]>([]); // New state for strong buy signals
+  const [strongBuySignalAlerts, setStrongBuySignalAlerts] = useState<StockInfo[]>([]); 
+  
+  // volumeHistory is kept for potential "live ticker" like updates or other features,
+  // but VolumeLineChart now fetches its own detailed historical data.
   const [volumeHistory, setVolumeHistory] = useState<Record<string, VolumeHistoryEntry[]>>({});
   const [selectedStockForVolumeChart, setSelectedStockForVolumeChart] = useState<string | null>(null);
 
-
-  // const [isLoadingInfo, setIsLoadingInfo] = useState(false); // Not used if stockInfo card is removed
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(false); 
   const [stockOptions, setStockOptions] = useState<ComboboxOption[]>([]);
 
@@ -244,22 +243,26 @@ export function StockDashboard() {
   const priceUpdateIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const alertCheckIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const populateInitialVolumeHistory = useCallback(async (symbol: string) => {
+  // This populates a short, recent history for the main selected stock, primarily for non-chart display or quick checks.
+  // VolumeLineChart will fetch more detailed history.
+  const populateRecentVolumeForSelected = useCallback(async (symbol: string) => {
+    if (!symbol) return;
     try {
-      const intradayData: IntradayStockDataPoint[] = await getHistoricalIntradayStockData(symbol, null); // null for latestPrice as we want full day
-      const historicalVolumeEntries: VolumeHistoryEntry[] = intradayData
-        .filter(dp => dp.volume !== undefined && dp.volume !== null) // Ensure volume is present
+      const intradayData: IntradayStockDataPoint[] = await getHistoricalIntradayStockData(symbol, null);
+      const recentVolumeEntries: VolumeHistoryEntry[] = intradayData
+        .filter(dp => dp.volume !== undefined && dp.volume !== null)
+        .slice(-30) // Get last 30 5-min intervals, approx last 2.5 hours
         .map(dp => ({
-          time: format(dp.timestamp, "HH:mm"), // Use full timestamp for Date object
+          time: format(dp.timestamp, "HH:mm"),
           volume: dp.volume as number,
         }));
       
       setVolumeHistory(prev => ({
         ...prev,
-        [symbol]: historicalVolumeEntries.slice(-MAX_VOLUME_HISTORY_POINTS) 
+        [symbol]: recentVolumeEntries
       }));
     } catch (error) {
-      console.warn(`[Volume History] Failed to populate initial volume for ${symbol}:`, error);
+      console.warn(`[PopulateRecentVolume] Failed for ${symbol}:`, error);
       setVolumeHistory(prev => ({
         ...prev,
         [symbol]: prev[symbol] || [] 
@@ -268,61 +271,47 @@ export function StockDashboard() {
   }, []);
 
 
-  const fetchCurrentPriceAndVolume = useCallback(async (symbol: string) => {
+  const fetchCurrentVolumeForSymbol = useCallback(async (symbol: string) => {
+    // This function primarily updates previousVolumes for alert calculations
+    // And can optionally append to a live volumeHistory if needed for a live ticker (not the main chart)
     if (!symbol) return;
     try {
-        const [priceData, volumeData] = await Promise.all([
-            getAngelOneStockPrice(symbol),
-            getStockVolume(symbol)
-        ]);
+        const volumeData = await getStockVolume(symbol);
 
         if (volumeData.volume !== null && volumeData.timestamp !== null) {
-            setVolumeHistory(prevHistory => {
-                const stockHistory = prevHistory[symbol] ? [...prevHistory[symbol]] : [];
-                const newEntry: VolumeHistoryEntry = {
-                    time: format(volumeData.timestamp as Date, "HH:mm"),
-                    volume: volumeData.volume as number,
-                };
-                // Avoid duplicate entries if timestamp is the same as last one
-                if (stockHistory.length === 0 || stockHistory[stockHistory.length -1].time !== newEntry.time) {
-                    stockHistory.push(newEntry);
-                }
-                const cappedHistory = stockHistory.slice(-MAX_VOLUME_HISTORY_POINTS);
-                return { ...prevHistory, [symbol]: cappedHistory };
-            });
+             // This part is more for a "live ticker" aspect if volumeHistory is used directly elsewhere.
+             // VolumeLineChart now fetches its own detailed historical data.
+            // setVolumeHistory(prevHistory => {
+            //     const stockHistory = prevHistory[symbol] ? [...prevHistory[symbol]] : [];
+            //     const newEntry: VolumeHistoryEntry = {
+            //         time: format(volumeData.timestamp as Date, "HH:mm"),
+            //         volume: volumeData.volume as number,
+            //     };
+            //     if (stockHistory.length === 0 || stockHistory[stockHistory.length -1].time !== newEntry.time) {
+            //         stockHistory.push(newEntry);
+            //     }
+            //     const cappedHistory = stockHistory.slice(-MAX_VOLUME_HISTORY_POINTS);
+            //     return { ...prevHistory, [symbol]: cappedHistory };
+            // });
+             previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
         }
-
-        // Update previousVolumes for next change calculation
-        // This part is crucial for calculating volumeChangePercent correctly in checkVolumeAlerts
-        // We are not setting stockInfo here as the main display card for it was removed.
-        // However, previousVolumes needs to be maintained for alerts.
-        if (volumeData.volume !== null && volumeData.timestamp !== null) {
-            previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
-        }
-
-
     } catch (error) {
-        console.error(`[Interval] Error fetching price/volume update for ${symbol}:`, error);
+        console.error(`[Interval] Error fetching volume update for ${symbol}:`, error);
     }
   }, []);
 
-  // This effect handles the currently selected stock's price/volume updates (if a main display card were present)
-  // And populates its initial volume history.
   useEffect(() => {
     if (selectedStockSymbol) {
-      // setIsLoadingInfo(true); // Not needed if no main display card for selectedStockSymbol
-      populateInitialVolumeHistory(selectedStockSymbol); // Populate volume history for the selected stock
+      populateRecentVolumeForSelected(selectedStockSymbol); 
 
       if (priceUpdateIntervalRef.current) {
         clearInterval(priceUpdateIntervalRef.current);
       }
-      fetchCurrentPriceAndVolume(selectedStockSymbol); // Initial fetch for selected stock
+      fetchCurrentVolumeForSymbol(selectedStockSymbol); 
       priceUpdateIntervalRef.current = setInterval(() => {
-        fetchCurrentPriceAndVolume(selectedStockSymbol);
+        fetchCurrentVolumeForSymbol(selectedStockSymbol);
       }, PRICE_UPDATE_INTERVAL_MS);
-      // setIsLoadingInfo(false); // Not needed
     } else {
-      // setStockInfo(null); // Not needed
       if (priceUpdateIntervalRef.current) {
         clearInterval(priceUpdateIntervalRef.current);
         priceUpdateIntervalRef.current = null;
@@ -334,7 +323,7 @@ export function StockDashboard() {
         priceUpdateIntervalRef.current = null;
       }
     };
-  }, [selectedStockSymbol, populateInitialVolumeHistory, fetchCurrentPriceAndVolume]);
+  }, [selectedStockSymbol, populateRecentVolumeForSelected, fetchCurrentVolumeForSymbol]);
 
 
   const checkVolumeAlerts = useCallback(async () => {
@@ -348,7 +337,7 @@ export function StockDashboard() {
         try {
           const [volumeData, priceData] = await Promise.all([
              getStockVolume(symbol),
-             getAngelOneStockPrice(symbol) // Fetch current price for context
+             getAngelOneStockPrice(symbol) 
           ]);
           const previousData = previousVolumes[symbol];
           let volumeChangePercent: number | undefined = undefined;
@@ -359,14 +348,19 @@ export function StockDashboard() {
             volumeChangePercent = ((volumeData.volume - previousData.volume) / previousData.volume) * 100;
           }
           
+           // VolumeLineChart fetches its own detailed data. This `setVolumeHistory` call
+           // might be redundant if `volumeHistory` is not used by other UI elements directly for live display.
+           // For now, it might serve to keep a general, less granular, live history.
            if (volumeData.volume !== null && volumeData.timestamp !== null) {
                 setVolumeHistory(prevHistory => {
                     const stockHistory = prevHistory[symbol] ? [...prevHistory[symbol]] : [];
-                    if (stockHistory.length > 0 || !prevHistory[symbol]) { // Only add if pre-populated or new
+                    // Only add if pre-populated or new and if new data available
+                    if ((stockHistory.length > 0 && prevHistory[symbol]) || !prevHistory[symbol]) {
                          const newEntry: VolumeHistoryEntry = {
                              time: format(volumeData.timestamp as Date, "HH:mm"),
                              volume: volumeData.volume as number,
                          };
+                         // Add if history is empty or time is different from last entry
                          if (stockHistory.length === 0 || stockHistory[stockHistory.length -1].time !== newEntry.time) {
                              stockHistory.push(newEntry);
                          }
@@ -378,15 +372,13 @@ export function StockDashboard() {
 
           const currentStockData: StockInfo = {
             symbol: symbol,
-            name: '', // Will be fetched later
+            name: '', 
             price: priceData.price,
             volume: volumeData.volume,
             timestamp: volumeData.timestamp, 
             volumeChangePercent: volumeChangePercent,
-            // Predictions will be added later
           };
 
-          // Update previousVolumes for the next cycle AFTER calculating change
           if (volumeData.volume !== null && volumeData.timestamp !== null) {
               previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
           }
@@ -404,9 +396,9 @@ export function StockDashboard() {
 
       validResults.forEach(alert => {
         if (alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold) {
-            currentInstantAlerts.push(alert); // Add to general high volume alerts
+            currentInstantAlerts.push(alert); 
 
-            if (alert.volumeChangePercent > significantChangeThreshold) { // Only consider positive high volume for sustained/strong buy
+            if (alert.volumeChangePercent > significantChangeThreshold) { 
                 if (!highBuyingVolumeStartTimes[alert.symbol]) {
                     highBuyingVolumeStartTimes[alert.symbol] = now;
                 } else {
@@ -416,12 +408,12 @@ export function StockDashboard() {
                     if (durationMinutes >= SUSTAINED_BUYING_THRESHOLD_MINUTES) {
                         identifiedSustainedAlerts.push({
                             ...alert,
-                            sustainedBuyingPrediction: { // Placeholder for 5-day prediction
+                            sustainedBuyingPrediction: { 
                                 predictedRisePercentage: '',
                                 analysis: '',
                                 isLoading: true,
                             },
-                            strongBuySignalPrediction: { // Placeholder for 6-day strong buy prediction
+                            strongBuySignalPrediction: { 
                                 signalStrength: '',
                                 confidence: '',
                                 predictedOutcome6Days: '',
@@ -452,7 +444,7 @@ export function StockDashboard() {
           const name = await getStockName(symbol);
           namesMap.set(symbol, name);
         } catch {
-          namesMap.set(symbol, symbol.replace('.NS', '')); // Fallback to symbol if name fetch fails
+          namesMap.set(symbol, symbol.replace('.NS', '')); 
         }
       }));
 
@@ -467,18 +459,15 @@ export function StockDashboard() {
       const sustainedAlertsWithPlaceholders = populateNames(identifiedSustainedAlerts);
 
       instantAlertsWithNames.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
-      // For sustained alerts, we'll update them with AI predictions, so initial sort might not be final
       sustainedAlertsWithPlaceholders.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
       
       setVolumeChangeAlerts(instantAlertsWithNames);
-      // Set sustained alerts that will then trigger AI predictions
       setSustainedBuyingAlerts(sustainedAlertsWithPlaceholders); 
-      // Strong buy signals will be derived from sustained alerts after AI processing
-      setStrongBuySignalAlerts(prev => { // Preserve existing strong buy signals while new ones are processed
+      setStrongBuySignalAlerts(prev => { 
          const updatedStrongBuys = [...prev];
          sustainedAlertsWithPlaceholders.forEach(sa => {
              if (!updatedStrongBuys.find(sbs => sbs.symbol === sa.symbol)) {
-                 updatedStrongBuys.push({...sa}); // Add new candidates for strong buy prediction
+                 updatedStrongBuys.push({...sa}); 
              }
          });
          return updatedStrongBuys;
@@ -487,7 +476,6 @@ export function StockDashboard() {
 
     } catch (error) {
       console.error("[Alerts] Error checking volume alerts:", error);
-      // Potentially set an error state for UI feedback
     } finally {
       setIsLoadingAlerts(false);
     }
@@ -499,11 +487,12 @@ export function StockDashboard() {
         setIsLoadingAlerts(true); 
         await Promise.all(MONITORED_STOCKS.map(async (symbol) => {
             try {
-                await populateInitialVolumeHistory(symbol);
+                // Initial population of previousVolumes for all monitored stocks
                 const volumeData = await getStockVolume(symbol);
                 if (volumeData.volume !== null && volumeData.timestamp !== null) {
                    previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
                 }
+                 // populateRecentVolumeForSelected(symbol); // Potentially pre-fill volumeHistory for all if desired
             } catch (err) {
                  console.warn(`[Initial Data Fetch] Failed for ${symbol}:`, err);
             }
@@ -526,7 +515,8 @@ export function StockDashboard() {
       }
       highBuyingVolumeStartTimes = {}; 
     };
-  }, [checkVolumeAlerts, populateInitialVolumeHistory]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkVolumeAlerts]); // Removed populateRecentVolumeForSelected from deps as it's called conditionally
 
 
   // Effect for 5-Day Sustained Buying Rise Prediction
@@ -544,7 +534,7 @@ export function StockDashboard() {
         try {
           const today = new Date();
           const sixtyDaysAgo = new Date(today);
-          sixtyDaysAgo.setDate(today.getDate() - 60); // Approx 2 months
+          sixtyDaysAgo.setDate(today.getDate() - 60); 
           const yesterday = new Date(today);
           yesterday.setDate(today.getDate() - 1);
 
@@ -614,7 +604,6 @@ export function StockDashboard() {
   // Effect for 6-Day Strong Buy Signal Prediction
   useEffect(() => {
     const fetchStrongBuySignals = async () => {
-        // Process alerts that are in sustainedBuyingAlerts and need a strongBuySignalPrediction
         const alertsForStrongBuyProcessing = sustainedBuyingAlerts.filter(
             alert => alert.strongBuySignalPrediction?.isLoading
         );
@@ -627,7 +616,7 @@ export function StockDashboard() {
             try {
                 const today = new Date();
                 const ninetyDaysAgo = new Date(today);
-                ninetyDaysAgo.setDate(today.getDate() - 90); // Approx 3 months for more context
+                ninetyDaysAgo.setDate(today.getDate() - 90); 
                 const yesterday = new Date(today);
                 yesterday.setDate(today.getDate() - 1);
 
@@ -685,16 +674,14 @@ export function StockDashboard() {
 
         const processedStrongBuyAlerts = await Promise.all(strongBuyPromises);
         
-        // Update the strongBuySignalAlerts state
-        // This merges new predictions with existing ones if any.
         setStrongBuySignalAlerts(prevAlerts => {
             const updatedAlertsMap = new Map(prevAlerts.map(a => [a.symbol, a]));
             processedStrongBuyAlerts.forEach(pa => {
                 updatedAlertsMap.set(pa.symbol, pa);
             });
             return Array.from(updatedAlertsMap.values())
-                        .filter(a => a.strongBuySignalPrediction) // Ensure prediction exists
-                        .sort((a, b) => { // Sort primarily by "Strong Buy" then by confidence/volume
+                        .filter(a => a.strongBuySignalPrediction) 
+                        .sort((a, b) => { 
                             if (a.strongBuySignalPrediction!.signalStrength === "Strong Buy" && b.strongBuySignalPrediction!.signalStrength !== "Strong Buy") return -1;
                             if (a.strongBuySignalPrediction!.signalStrength !== "Strong Buy" && b.strongBuySignalPrediction!.signalStrength === "Strong Buy") return 1;
                             return Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!);
@@ -702,11 +689,10 @@ export function StockDashboard() {
         });
     };
 
-    // Trigger if there are sustained alerts that haven't had their strong buy signal processed
     if (sustainedBuyingAlerts.some(a => a.strongBuySignalPrediction?.isLoading)) {
         fetchStrongBuySignals();
     }
-  }, [sustainedBuyingAlerts]); // Depend on sustainedBuyingAlerts to trigger this
+  }, [sustainedBuyingAlerts]); 
 
 
    useEffect(() => {
@@ -727,11 +713,11 @@ export function StockDashboard() {
     if (MONITORED_STOCKS.includes(value)) {
         if (value !== selectedStockSymbol) { 
             setSelectedStockSymbol(value);
-            setSelectedStockForVolumeChart(null); 
+            // setSelectedStockForVolumeChart(null); // Keep volume chart if user wants to compare
         }
     } else if (value === "") { 
-        setSelectedStockSymbol(""); // Clear selection
-        setSelectedStockForVolumeChart(null);
+        setSelectedStockSymbol(""); 
+        // setSelectedStockForVolumeChart(null);
     }
   };
 
@@ -770,11 +756,8 @@ export function StockDashboard() {
     }
   };
   
-  const handleViewVolumeChart = async (symbol: string) => {
-    const currentHistory = volumeHistory[symbol];
-    if (!currentHistory || currentHistory.length < 10 ) { 
-        await populateInitialVolumeHistory(symbol);
-    }
+  const handleViewVolumeChart = (symbol: string) => {
+    // VolumeLineChart now fetches its own data, so we just need to set the symbol.
     setSelectedStockForVolumeChart(symbol);
   };
 
@@ -786,7 +769,7 @@ export function StockDashboard() {
          <div className="w-full md:w-auto">
            <Combobox
              options={stockOptions}
-             value={selectedStockSymbol} // This drives the main selected stock for potential detailed view or live price ticker if re-added
+             value={selectedStockSymbol} 
              onValueChange={handleStockChange}
              placeholder="Search or select stock..."
              searchPlaceholder="Search stock name/symbol..."
@@ -797,7 +780,6 @@ export function StockDashboard() {
          </div>
       </header>
 
-      {/* Stock Future Outlook Prediction Section */}
       <Card className="shadow-md">
         <CardHeader>
           <CardTitle>Predict Stock Future Outlook (2 Months)</CardTitle>
@@ -826,34 +808,25 @@ export function StockDashboard() {
             symbol={searchStockForFuture}
             prediction={futurePredictionResult}
             isLoading={isLoadingFuturePrediction}
-            className="shadow-md mt-4" // Ensure margin if it follows directly
+            className="shadow-md mt-4" 
           />
         )}
 
-
-      {/* Main dashboard layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
             <NiftyOptionChain />
-            {selectedStockForVolumeChart && volumeHistory[selectedStockForVolumeChart] && volumeHistory[selectedStockForVolumeChart].length > 0 && (
+            {selectedStockForVolumeChart && (
               <VolumeLineChart
                 symbol={selectedStockForVolumeChart}
-                data={volumeHistory[selectedStockForVolumeChart]}
                 className="shadow-md"
               />
             )}
-             {selectedStockForVolumeChart && (!volumeHistory[selectedStockForVolumeChart] || volumeHistory[selectedStockForVolumeChart].length === 0) && (
-                <Card className="shadow-md">
-                    <CardHeader><CardTitle>{selectedStockForVolumeChart.replace('.NS','')} - Volume Trend</CardTitle></CardHeader>
-                    <CardContent><p className="text-muted-foreground">Volume data is loading or unavailable for {selectedStockForVolumeChart.replace('.NS','')}.</p></CardContent>
-                </Card>
-             )}
         </div>
 
         <div className="space-y-6">
            <StockAlerts
              alerts={volumeChangeAlerts}
-             isLoading={isLoadingAlerts && volumeChangeAlerts.length === 0} // Show loading if alerts are being fetched and list is empty
+             isLoading={isLoadingAlerts && volumeChangeAlerts.length === 0} 
              className="shadow-md"
              onViewChart={handleViewVolumeChart}
            />
@@ -863,8 +836,8 @@ export function StockDashboard() {
              className="shadow-md"
            />
            <StrongBuySignalAlerts
-             alerts={strongBuySignalAlerts} // Pass the processed strong buy signals
-             isLoading={isLoadingAlerts && strongBuySignalAlerts.filter(a=>a.strongBuySignalPrediction?.signalStrength === 'Strong Buy').length === 0} // Loading if processing and no strong buys yet
+             alerts={strongBuySignalAlerts} 
+             isLoading={isLoadingAlerts && strongBuySignalAlerts.filter(a=>a.strongBuySignalPrediction?.signalStrength === 'Strong Buy').length === 0} 
              className="shadow-md"
            />
         </div>
