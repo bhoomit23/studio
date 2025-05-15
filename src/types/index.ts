@@ -140,3 +140,11 @@ export interface PcrHistoryEntry {
   time: string; // ISO string timestamp
   pcr: number;
 }
+
+/**
+ * Represents an entry in the Volume history for the live chart.
+ */
+export interface VolumeHistoryEntry {
+  time: string; // Formatted time HH:mm
+  volume: number;
+}
