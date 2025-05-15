@@ -19,8 +19,8 @@ const PredictStrongBuySignalInputSchema = z.object({
   currentPrice: z.number().describe('The current market price of the stock in INR.'),
   recentVolumeIncreasePercent: z.number().describe('The recent percentage increase in volume that triggered the sustained buying alert (e.g., 65.5 for a 65.5% increase).'),
   sustainedDurationMinutes: z.number().describe('The minimum duration in minutes for which high buying volume has been sustained (e.g., 10).'),
-  historicalData: z.string().describe('Historical daily stock data (closing price and volume) for the last 60-90 days as a JSON string array of objects: [{date: "YYYY-MM-DD", close: number, volume: number}].'),
-  worldScenario: z.string().optional().describe('A summary of current global economic and political news relevant to market conditions.'),
+  historicalData: z.string().describe('Historical daily stock data (closing price and volume) for the last 60-90 days as a JSON string array of objects: [{date: "YYYY-MM-DD", close: number, volume: number}]. This data is crucial for accuracy.'),
+  worldScenario: z.string().optional().describe('A summary of current global economic and political news, or significant company-specific information (e.g., recent earnings reports, major announcements) relevant to market conditions.'),
 });
 
 const StrongBuySignalOutputSchema = z.object({
@@ -55,24 +55,26 @@ Stock Details:
 
 Historical Performance (last 60-90 days, daily closing price and volume in INR):
 {{{historicalData}}}
+**Critically analyze this historicalData for patterns, trends, support/resistance levels, price action during previous volume surges, and overall volatility. This historical context is paramount for an accurate signal.**
 
 {{#if worldScenario}}
-Global Economic/Political Context:
+Global and Company-Specific Context (e.g., economic news, earnings reports):
 "{{{worldScenario}}}"
+**Consider any company-specific news mentioned here (like earnings results) heavily in your analysis.**
 {{else}}
-Global Economic/Political Context: Assume generally mixed market conditions with moderate volatility.
+Global Economic/Political Context: Assume generally mixed market conditions with moderate volatility and no major company-specific news.
 {{/if}}
 
 Analysis Task:
-Based on all the provided information (current momentum, historical trends, support/resistance levels, volatility, and global context), evaluate the stock's potential over the next 6 trading days.
+Based on all the provided information (current momentum, **thorough analysis of historical data**, and the global/company-specific context), evaluate the stock's potential over the next 6 trading days.
 
 Output Requirements (ensure your entire output is in the specified JSON format):
-1.  **signalStrength**: Classify the signal. Crucially, only designate as 'Strong Buy' if you have high conviction based on multiple corroborating factors. Otherwise, use 'Moderate Buy', 'Neutral', 'Hold', or 'Avoid'.
-2.  **confidence**: State your confidence in this signal as 'High', 'Medium', or 'Low'. 'High' confidence for 'Strong Buy' should be reserved for compelling cases.
-3.  **predictedOutcome6Days**: Provide a concise prediction for the next 6 trading days (e.g., "Potential for 5-8% upside", "Expected to test resistance at ₹X", "Likely to consolidate in ₹Y-Z range").
-4.  **rationale**: Offer a detailed reasoning (2-3 sentences) explaining your signalStrength and predictedOutcome. Highlight key factors from the data that support your conclusion.
+1.  **signalStrength**: Classify the signal. Crucially, only designate as 'Strong Buy' if you have high conviction based on multiple corroborating factors, especially from historical data and positive company news (if available). Otherwise, use 'Moderate Buy', 'Neutral', 'Hold', or 'Avoid'.
+2.  **confidence**: State your confidence in this signal as 'High', 'Medium', or 'Low'. 'High' confidence for 'Strong Buy' should be reserved for compelling cases supported by strong historical precedent and context.
+3.  **predictedOutcome6Days**: Provide a concise prediction for the next 6 trading days (e.g., "Potential for 5-8% upside based on historical breakout patterns and positive earnings sentiment", "Expected to test resistance at ₹X", "Likely to consolidate in ₹Y-Z range given mixed historical signals").
+4.  **rationale**: Offer a detailed reasoning (2-3 sentences) explaining your signalStrength and predictedOutcome. Highlight key factors from the historical data and any relevant company news that support your conclusion.
 
-Prioritize accuracy and a cautious approach. A 'Strong Buy' signal should imply a high probability of positive returns with manageable risk in the specified timeframe. If data is ambiguous or risks are significant, downgrade the signal appropriately.
+Prioritize accuracy and a cautious approach. A 'Strong Buy' signal should imply a high probability of positive returns with manageable risk in the specified timeframe, strongly backed by data. If data is ambiguous, historical performance is unconvincing, or risks from news/context are significant, downgrade the signal appropriately.
 Do not invent information not present in the inputs.
 `,
 });
@@ -118,3 +120,4 @@ const predictStrongBuySignalFlow = ai.defineFlow<
     }
   }
 );
+
