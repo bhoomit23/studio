@@ -148,72 +148,68 @@ export async function getHistoricalStockData(
 
 
 /**
- * Asynchronously retrieves historical intraday (e.g., 5-minute) stock data for a given stock symbol for the latest available trading day.
+ * Asynchronously retrieves historical intraday (e.g., 1-minute, 5-minute, 15-minute) stock data for a given stock symbol for the latest available trading day.
  * Intended source: Angel One Intraday/Historical API.
  * NOTE: THIS IS A MOCK IMPLEMENTATION. IT DOES NOT USE ANGEL ONE API.
  *
- * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS'). Format might need adjustment for Angel One.
+ * @param symbol The stock symbol to retrieve data for (e.g., 'RELIANCE.NS').
  * @param latestPrice The most recent known price, used as a starting point for simulation.
+ * @param intervalMinutes The interval for data points (e.g., 1, 5, 15). Defaults to 5 if null or undefined.
  * @returns A promise that resolves to an array of IntradayStockDataPoint objects.
  */
 export async function getHistoricalIntradayStockData(
   symbol: string,
-  latestPrice: number | null
+  latestPrice: number | null,
+  intervalMinutes?: number | null // Optional interval parameter
 ): Promise<IntradayStockDataPoint[]> {
   // --- Mock Implementation ---
-  // TODO: Replace with actual Angel One API call for intraday data.
-  console.warn(`[Mock Historical API] Generating INTRADAY data for ${symbol}. INTENDED SOURCE: ${ANGEL_ONE_BASE_URL}`);
+  console.warn(`[Mock Historical API] Generating INTRADAY data for ${symbol} with ${intervalMinutes || 5} min interval. INTENDED SOURCE: ${ANGEL_ONE_BASE_URL}`);
+
+  const effectiveInterval = intervalMinutes || 5; // Default to 5 minutes if not provided
 
   const data: IntradayStockDataPoint[] = [];
   const now = new Date();
   let tradingDay = new Date(now);
 
-  // Determine the most recent trading day (simple logic: if weekend/before market open, use previous day)
+  // Determine the most recent trading day
   const dayOfWeek = now.getDay();
   const hour = now.getHours();
   if (dayOfWeek === 0) { // Sunday
       tradingDay.setDate(now.getDate() - 2);
   } else if (dayOfWeek === 6) { // Saturday
       tradingDay.setDate(now.getDate() - 1);
-  } else if (hour < 9 || (hour === 9 && now.getMinutes() < 15)) { // Before market open (9:15 AM IST)
-      // If it's Monday before open, go back to Friday
+  } else if (hour < 9 || (hour === 9 && now.getMinutes() < 15)) {
       tradingDay.setDate(now.getDate() - (dayOfWeek === 1 ? 3 : 1));
   }
-  // Set time to market open for simulation start
   tradingDay.setHours(9, 15, 0, 0);
 
-  // Use latestPrice as a base, or generate a random one if not available
   let currentPrice = latestPrice ?? Math.random() * 3000 + 100;
-  let currentVolume = Math.floor(Math.random() * 200000 + 50000); // Initial mock volume for intraday
+  let currentVolume = Math.floor(Math.random() * 200000 + 50000);
 
   if (symbol === 'ADANIGREEN.NS') {
       currentPrice = latestPrice ?? (974.00 + (Math.random() - 0.5) * 2);
-      currentVolume = Math.floor(Math.random() * 150000 + 70000); // Slightly different base for ADANIGREEN
+      currentVolume = Math.floor(Math.random() * 150000 + 70000);
   }
-
 
   const marketCloseHour = 15;
   const marketCloseMinute = 30;
-
   const endTime = new Date(tradingDay);
   endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
 
-  console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()} from 9:15 AM`);
-
+  console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()} from 9:15 AM at ${effectiveInterval}-min intervals.`);
 
   let currentTime = new Date(tradingDay);
 
   while (currentTime <= endTime) {
-      // Simulate price fluctuation every 5 minutes
-      const priceFluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.0005 : 0.0025; // smaller fluctuations for intraday
+      const priceFluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.0002 * effectiveInterval : 0.001 * effectiveInterval; // Scale fluctuation with interval
       const priceChangeFactor = (Math.random() - 0.495) * 2 * priceFluctuationSize;
       currentPrice = currentPrice * (1 + priceChangeFactor);
       currentPrice = Math.max(1, currentPrice);
 
-      const volumeFluctuationSize = 0.05; // Volume can fluctuate by +/- 5% each interval
+      const volumeFluctuationSize = 0.02 * effectiveInterval;
       const volumeChangeFactor = (Math.random() - 0.48) * 2 * volumeFluctuationSize;
       currentVolume = Math.floor(currentVolume * (1 + volumeChangeFactor));
-      currentVolume = Math.max(500, currentVolume); // Minimum volume of 500
+      currentVolume = Math.max(100 * effectiveInterval, currentVolume); // Scale min volume
 
       data.push({
           symbol: symbol,
@@ -222,26 +218,21 @@ export async function getHistoricalIntradayStockData(
           volume: currentVolume,
       });
 
-      // Increment time by 5 minutes
-      currentTime.setMinutes(currentTime.getMinutes() + 5);
+      currentTime.setMinutes(currentTime.getMinutes() + effectiveInterval);
 
-       // Don't generate data past current time if simulating today
        if (tradingDay.toDateString() === now.toDateString() && currentTime > now) {
            break;
        }
   }
 
-   console.log(`[Mock Historical API] Generated ${data.length} intraday data points for ${symbol}`);
+   console.log(`[Mock Historical API] Generated ${data.length} intraday data points for ${symbol} at ${effectiveInterval}-min intervals.`);
    console.warn(`[Mock Historical API] WARNING: Displaying MOCK intraday data for ${symbol}. Real Angel One API integration needed.`);
 
-
-  // If no data was generated (e.g., called before market open), return empty
   if (data.length === 0 && tradingDay.toDateString() === now.toDateString() && (hour < 9 || (hour === 9 && now.getMinutes() < 15))) {
       console.log(`[Mock Historical API] Market not open yet for ${symbol}, returning no intraday data.`);
   } else if (data.length === 0) {
        console.log(`[Mock Historical API] No intraday data generated for ${symbol} on ${tradingDay.toDateString()} (could be holiday or issue).`);
   }
-
 
   return data;
 }
@@ -251,7 +242,7 @@ export async function getHistoricalIntradayStockData(
 async function fetchHistoricalFromAngelOne(
     accessToken: string,
     symbolToken: string,
-    interval: string, // e.g., 'FIVE_MINUTE', 'ONE_DAY'
+    interval: string, // e.g., 'ONE_MINUTE', 'FIVE_MINUTE', 'FIFTEEN_MINUTE', 'ONE_DAY'
     from: Date,
     to: Date
 ): Promise<any[]> { // Return type depends on Angel One's structure

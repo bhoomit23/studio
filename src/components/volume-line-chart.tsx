@@ -45,7 +45,7 @@ type ChartDisplayDataPoint = {
   tooltipFullDate: string; // For detailed tooltip label
 };
 
-type TimeFrame = '1D' | '1M'; // Can be expanded later e.g. | '5D' | '6M' | '1Y'
+type TimeFrame = '1Min' | '5Min' | '15Min' | '1D' | '1M';
 type DataType = 'intraday' | 'daily';
 
 export function VolumeLineChart({ symbol, className }: VolumeLineChartProps) {
@@ -62,8 +62,19 @@ export function VolumeLineChart({ symbol, className }: VolumeLineChartProps) {
       let rawData;
       let mappedData: ChartDisplayDataPoint[] = [];
 
-      if (activeTimeFrame === '1D') {
-        rawData = await getHistoricalIntradayStockData(symbol, null); // Fetches full day intraday
+      if (activeTimeFrame === '1Min' || activeTimeFrame === '5Min' || activeTimeFrame === '15Min') {
+        const interval = activeTimeFrame === '1Min' ? 1 : activeTimeFrame === '5Min' ? 5 : 15;
+        rawData = await getHistoricalIntradayStockData(symbol, null, interval);
+        mappedData = rawData
+          .filter(dp => dp.volume !== undefined && dp.volume !== null)
+          .map(dp => ({
+            xDisplay: format(dp.timestamp, 'HH:mm'),
+            volume: dp.volume as number,
+            tooltipFullDate: format(dp.timestamp, 'MMM dd, HH:mm:ss'),
+          }));
+        setCurrentDataType('intraday');
+      } else if (activeTimeFrame === '1D') { // '1D' will now also mean intraday, but could be full day 5-min intervals
+        rawData = await getHistoricalIntradayStockData(symbol, null, 5); // Defaulting 1D to 5-min intervals
         mappedData = rawData
           .filter(dp => dp.volume !== undefined && dp.volume !== null)
           .map(dp => ({
@@ -148,10 +159,12 @@ export function VolumeLineChart({ symbol, className }: VolumeLineChartProps) {
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
            <Tabs value={activeTimeFrame} onValueChange={(value) => setActiveTimeFrame(value as TimeFrame)} className="w-full sm:w-auto">
-            <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+            <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5"> {/* Adjusted for 5 tabs */}
+              <TabsTrigger value="1Min">1Min</TabsTrigger>
+              <TabsTrigger value="5Min">5Min</TabsTrigger>
+              <TabsTrigger value="15Min">15Min</TabsTrigger>
               <TabsTrigger value="1D">1D</TabsTrigger>
               <TabsTrigger value="1M">1M</TabsTrigger>
-              {/* Add more TabsTriggers for 5D, 6M, 1Y etc. later */}
             </TabsList>
           </Tabs>
           <div className="flex gap-2 justify-end sm:justify-start">
@@ -194,8 +207,8 @@ export function VolumeLineChart({ symbol, className }: VolumeLineChartProps) {
                 axisLine={false}
                 tickMargin={8}
                 tickFormatter={(value) => value}
-                interval={chartData.length > 30 ? Math.floor(chartData.length / 15) : 'preserveStartEnd'} // Adjust interval for readability
-                minTickGap={currentDataType === 'intraday' ? 30 : 10}
+                interval={chartData.length > 30 ? Math.floor(chartData.length / (currentDataType === 'intraday' ? 10 : 15)) : 'preserveStartEnd'} // Adjust interval based on data type
+                minTickGap={currentDataType === 'intraday' ? (activeTimeFrame === '1Min' ? 50 : 30) : 10}
                 className="text-xs"
               />
               <YAxis
@@ -214,11 +227,10 @@ export function VolumeLineChart({ symbol, className }: VolumeLineChartProps) {
                   <ChartTooltipContent
                     indicator="dot"
                     labelFormatter={(label, payload) => {
-                       // payload[0].payload.tooltipFullDate should contain the full date/time string
                        if (payload && payload.length > 0 && payload[0].payload.tooltipFullDate) {
                          return `Time: ${payload[0].payload.tooltipFullDate}`;
                        }
-                       return label; // Fallback
+                       return label;
                     }}
                     formatter={(value, name, props) => {
                       if (name === 'volume' && typeof value === 'number') {
