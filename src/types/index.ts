@@ -53,6 +53,7 @@ export interface IntradayStockDataPoint {
  symbol: string;
  timestamp: Date; // Full Date object
  price: number; // Price in INR
+ volume?: number; // Optional volume for intraday points
 }
 
 /**

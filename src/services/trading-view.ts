@@ -57,6 +57,7 @@ export interface IntradayStockDataPoint {
  symbol: string;
  timestamp: Date; // Full timestamp including time
  price: number;
+ volume?: number;
 }
 
 
@@ -94,7 +95,7 @@ export async function getHistoricalStockData(
   // Specific start for Adani Green for more realistic daily changes in mock
    if (symbol === 'ADANIGREEN.NS') {
       // Target 905 for ADANIGREEN.NS start
-      lastClose = 905.00 + (Math.random() - 0.5) * 20; // Start around 905 for daily mock
+      lastClose = 974.00 + (Math.random() - 0.5) * 20; // Start around 974 for daily mock
   }
 
 
@@ -183,10 +184,11 @@ export async function getHistoricalIntradayStockData(
 
   // Use latestPrice as a base, or generate a random one if not available
   let currentPrice = latestPrice ?? Math.random() * 3000 + 100;
+  let currentVolume = Math.floor(Math.random() * 200000 + 50000); // Initial mock volume for intraday
+
   if (symbol === 'ADANIGREEN.NS') {
-      // Target 905 for ADANIGREEN.NS
-      currentPrice = latestPrice ?? (905.00 + (Math.random() - 0.5) * 2); // Start near 905 if no latest price
-      currentPrice = 905.00 + (Math.random() - 0.5) * 1; // Force closer to 905 for intraday demo
+      currentPrice = latestPrice ?? (974.00 + (Math.random() - 0.5) * 2);
+      currentVolume = Math.floor(Math.random() * 150000 + 70000); // Slightly different base for ADANIGREEN
   }
 
 
@@ -196,22 +198,28 @@ export async function getHistoricalIntradayStockData(
   const endTime = new Date(tradingDay);
   endTime.setHours(marketCloseHour, marketCloseMinute, 0, 0);
 
-  console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()}`);
+  console.log(`[Mock Historical API] Generating INTRADAY data for ${symbol} for ${tradingDay.toDateString()} from 9:15 AM`);
 
 
   let currentTime = new Date(tradingDay);
 
   while (currentTime <= endTime) {
       // Simulate price fluctuation every 5 minutes
-      const fluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.001 : 0.005; // Smaller fluctuation for the target stock
-      const changeFactor = (Math.random() - 0.495) * 2 * fluctuationSize;
-      currentPrice = currentPrice * (1 + changeFactor);
-      currentPrice = Math.max(1, currentPrice); // Ensure price > 0
+      const priceFluctuationSize = symbol === 'ADANIGREEN.NS' ? 0.0005 : 0.0025; // smaller fluctuations for intraday
+      const priceChangeFactor = (Math.random() - 0.495) * 2 * priceFluctuationSize;
+      currentPrice = currentPrice * (1 + priceChangeFactor);
+      currentPrice = Math.max(1, currentPrice);
+
+      const volumeFluctuationSize = 0.05; // Volume can fluctuate by +/- 5% each interval
+      const volumeChangeFactor = (Math.random() - 0.48) * 2 * volumeFluctuationSize;
+      currentVolume = Math.floor(currentVolume * (1 + volumeChangeFactor));
+      currentVolume = Math.max(500, currentVolume); // Minimum volume of 500
 
       data.push({
           symbol: symbol,
-          timestamp: new Date(currentTime), // Store the specific timestamp
+          timestamp: new Date(currentTime),
           price: parseFloat(currentPrice.toFixed(2)),
+          volume: currentVolume,
       });
 
       // Increment time by 5 minutes
@@ -221,7 +229,6 @@ export async function getHistoricalIntradayStockData(
        if (tradingDay.toDateString() === now.toDateString() && currentTime > now) {
            break;
        }
-
   }
 
    console.log(`[Mock Historical API] Generated ${data.length} intraday data points for ${symbol}`);
