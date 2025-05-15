@@ -88,3 +88,32 @@ body {
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-section, .print-section * {
+    visibility: visible;
+  }
+  .print-section {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%; /* Ensure it takes full width for printing */
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+  /* Hide buttons in print view */
+  .print-section .flex.gap-2 button {
+    display: none;
+  }
+   /* Ensure chart container takes up available space */
+  .print-section .recharts-responsive-container {
+    width: 100% !important;
+    height: auto !important; /* Adjust height as needed or let it be auto */
+    min-height: 400px; /* Example minimum height */
+  }
+}

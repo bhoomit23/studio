@@ -10,6 +10,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card"
 import {
   ChartConfig,
@@ -17,7 +18,10 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
+import { Button } from "@/components/ui/button";
+import { Download, Printer } from "lucide-react";
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 interface VolumeLineChartProps {
   symbol: string;
@@ -35,7 +39,7 @@ const chartConfig = {
 export function VolumeLineChart({ symbol, data, className }: VolumeLineChartProps) {
   if (!data || data.length < 2) {
     return (
-      <Card className={cn("shadow-md", className)}>
+      <Card className={cn("shadow-md print-section", className)}>
         <CardHeader>
           <CardTitle>{symbol.replace('.NS','')} - Volume Trend</CardTitle>
           <CardDescription>Recent volume data for {symbol.replace('.NS','')}.</CardDescription>
@@ -60,11 +64,55 @@ export function VolumeLineChart({ symbol, data, className }: VolumeLineChartProp
     return value.toLocaleString('en-IN');
   };
 
+  const handleExportCSV = () => {
+    if (!data || data.length === 0) return;
+
+    const headers = ["Time", "Volume"];
+    const csvRows = [
+      headers.join(','),
+      ...data.map(entry => [entry.time, entry.volume].join(','))
+    ];
+    const csvString = csvRows.join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    const timestamp = format(new Date(), 'yyyyMMdd_HHmmss');
+    link.setAttribute("download", `volume_data_${symbol.replace('.NS','')}_${timestamp}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handlePrintChart = () => {
+    // Basic print functionality. For advanced printing, specific print stylesheets would be needed.
+    // This will print the whole page, but the chart card should be the most prominent.
+    // We can add a class to the Card and use @media print to hide other elements.
+    window.print();
+  };
+  
+  const chartTitle = `${symbol.replace('.NS','')} - Volume Trend`;
+  const chartDescription = data.length > 1 ? 
+    `Recent volume data for ${symbol.replace('.NS','')}. Displaying the last ${data.length} readings.` :
+    `Initial volume data for ${symbol.replace('.NS','')}.`;
+
+
   return (
-    <Card className={cn("shadow-md", className)}>
-      <CardHeader>
-        <CardTitle>{symbol.replace('.NS','')} - Volume Trend</CardTitle>
-        <CardDescription>Recent volume data for {symbol.replace('.NS','')}. Showing last {data.length} readings.</CardDescription>
+    <Card className={cn("shadow-md print-section", className)} id={`volume-chart-card-${symbol}`}>
+      <CardHeader className="flex flex-row items-start justify-between">
+        <div>
+          <CardTitle>{chartTitle}</CardTitle>
+          <CardDescription>{chartDescription}</CardDescription>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="icon" onClick={handleExportCSV} title="Export Data as CSV">
+            <Download className="h-4 w-4" />
+          </Button>
+          <Button variant="outline" size="icon" onClick={handlePrintChart} title="Print Chart">
+            <Printer className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="h-[300px] w-full">
