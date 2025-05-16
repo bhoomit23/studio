@@ -45,7 +45,7 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, Math.random() * 300 + 200)); // 200-500ms delay
 
-  const niftySpot = 24725 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 24725
+  const niftySpot = 25015 + (Math.random() - 0.5) * 20; // Nifty spot fluctuates around 25015
   const baseStrike = Math.floor(niftySpot / 50) * 50; // Base strike near spot, rounded to nearest 50
 
   const mockEntries: NiftyOptionChainEntry[] = [];
@@ -76,8 +76,20 @@ export async function getNiftyOptionChain(): Promise<NiftyOptionChainData> {
   // Sunday is 0, Monday is 1, ..., Thursday is 4, ..., Saturday is 6
   const currentDay = today.getDay();
   let daysUntilNextThursday = (4 - currentDay + 7) % 7;
-  if (daysUntilNextThursday === 0 && today.getHours() >= 16) { // If it's Thursday past market hours, aim for next week's Thursday
-    daysUntilNextThursday = 7;
+  
+  // If it's Thursday and market hours might be over (e.g., after 3:30 PM),
+  // or if it's past Thursday (Friday, Saturday), aim for the *next* week's Thursday.
+  // This logic prioritizes the nearest *upcoming* Thursday.
+  // If today is Thursday but it's early (e.g. before market open or during market hours),
+  // it should still be considered the expiry.
+  if (currentDay > 4 || (currentDay === 4 && today.getHours() >= 16)) { // If past Thursday or it's Thursday after ~4 PM
+      daysUntilNextThursday = daysUntilNextThursday + 7;
+  } else if (daysUntilNextThursday === 0 && today.getHours() >= 16 ) { // If it is Thursday, but after ~4 PM
+    daysUntilNextThursday = 7; // Then next week's Thursday
+  } else if (daysUntilNextThursday === 0 && currentDay !== 4) { // If calculation results in 0 but it's not Thursday (e.g. today is Thu, it calculated for today)
+    // This case should ideally not happen with (4 - currentDay + 7) % 7
+    // but as a safeguard, if it's not actually Thursday, move to next week.
+     daysUntilNextThursday = 7;
   }
 
 
