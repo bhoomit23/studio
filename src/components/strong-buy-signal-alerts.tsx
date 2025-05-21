@@ -26,7 +26,18 @@ interface StrongBuySignalAlertsProps {
 }
 
 export function StrongBuySignalAlerts({ alerts, isLoading, className }: StrongBuySignalAlertsProps) {
-  const [searchTerm, setSearchTerm] = React.useState('');
+  const [inputValue, setInputValue] = React.useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState('');
+
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchTerm(inputValue);
+    }, 300); // 300ms debounce delay
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [inputValue]);
 
   const strongBuyAlerts = React.useMemo(() => {
     return alerts.filter(alert =>
@@ -35,15 +46,15 @@ export function StrongBuySignalAlerts({ alerts, isLoading, className }: StrongBu
   }, [alerts]);
 
   const filteredAlerts = React.useMemo(() => {
-    if (!searchTerm) {
+    if (!debouncedSearchTerm) {
       return strongBuyAlerts;
     }
-    const lowerSearchTerm = searchTerm.toLowerCase();
+    const lowerSearchTerm = debouncedSearchTerm.toLowerCase();
     return strongBuyAlerts.filter(alert =>
       alert.symbol.toLowerCase().replace('.ns', '').includes(lowerSearchTerm) ||
       (alert.name && alert.name.toLowerCase().includes(lowerSearchTerm))
     );
-  }, [strongBuyAlerts, searchTerm]);
+  }, [strongBuyAlerts, debouncedSearchTerm]);
 
   const getConfidenceBadgeVariant = (confidence?: StrongBuySignalOutput['confidence']): "default" | "secondary" | "destructive" => {
     if (confidence === 'High') return "default"; // Greenish if theme supports, or primary
@@ -58,7 +69,7 @@ export function StrongBuySignalAlerts({ alerts, isLoading, className }: StrongBu
 
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(event.target.value);
+    setInputValue(event.target.value);
   };
 
   return (
@@ -76,7 +87,7 @@ export function StrongBuySignalAlerts({ alerts, isLoading, className }: StrongBu
            <Input
              type="search"
              placeholder="Search signals by symbol/name..."
-             value={searchTerm}
+             value={inputValue}
              onChange={handleSearchChange}
              className="pl-8 w-full bg-card border shadow-sm"
              aria-label="Search strong buy signals"
@@ -175,8 +186,8 @@ export function StrongBuySignalAlerts({ alerts, isLoading, className }: StrongBu
             <div className="flex flex-col items-center justify-center h-[200px] text-center">
               <AlertTriangle className="h-8 w-8 text-muted-foreground mb-2" />
               <p className="text-sm text-muted-foreground">
-                {searchTerm
-                  ? `No "Strong Buy" signals found matching "${searchTerm}".`
+                {debouncedSearchTerm
+                  ? `No "Strong Buy" signals found matching "${debouncedSearchTerm}".`
                   : isLoading ? 'Loading and analyzing stocks...' : 'No "Strong Buy" signals identified currently.'}
               </p>
             </div>

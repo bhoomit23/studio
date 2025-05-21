@@ -29,18 +29,29 @@ interface StockAlertsProps {
 }
 
 export function StockAlerts({ alerts, isLoading, className, onViewChart }: StockAlertsProps) {
-  const [searchTerm, setSearchTerm] = React.useState('');
+  const [inputValue, setInputValue] = React.useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState('');
+
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchTerm(inputValue);
+    }, 300); // 300ms debounce delay
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [inputValue]);
 
   const filteredAlerts = React.useMemo(() => {
-    if (!searchTerm) {
+    if (!debouncedSearchTerm) {
       return alerts;
     }
-    const lowerSearchTerm = searchTerm.toLowerCase();
+    const lowerSearchTerm = debouncedSearchTerm.toLowerCase();
     return alerts.filter(alert =>
       alert.symbol.toLowerCase().replace('.ns', '').includes(lowerSearchTerm) ||
       (alert.name && alert.name.toLowerCase().includes(lowerSearchTerm))
     );
-  }, [alerts, searchTerm]);
+  }, [alerts, debouncedSearchTerm]);
 
   const renderAlertIcon = (changePercent: number | undefined) => {
     if (changePercent === undefined) {
@@ -64,7 +75,7 @@ export function StockAlerts({ alerts, isLoading, className, onViewChart }: Stock
    }
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(event.target.value);
+    setInputValue(event.target.value);
   };
 
   return (
@@ -80,7 +91,7 @@ export function StockAlerts({ alerts, isLoading, className, onViewChart }: Stock
            <Input
              type="search"
              placeholder="Search alerts by symbol/name..."
-             value={searchTerm}
+             value={inputValue}
              onChange={handleSearchChange}
              className="pl-8 w-full bg-card border shadow-sm" 
              aria-label="Search stock alerts"
@@ -159,8 +170,8 @@ export function StockAlerts({ alerts, isLoading, className, onViewChart }: Stock
             <div className="flex flex-col items-center justify-center h-[200px] text-center">
               <AlertTriangle className="h-8 w-8 text-muted-foreground mb-2" />
               <p className="text-sm text-muted-foreground">
-                {searchTerm
-                  ? `No alerts found matching "${searchTerm}".`
+                {debouncedSearchTerm
+                  ? `No alerts found matching "${debouncedSearchTerm}".`
                   : 'No significant volume changes detected recently for monitored stocks.'}
               </p>
             </div>
