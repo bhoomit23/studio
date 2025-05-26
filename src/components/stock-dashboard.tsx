@@ -396,7 +396,7 @@ export function StockDashboard() {
 
       const results = await Promise.all(alertProcessingPromises);
       const validResults = results.filter((alert): alert is StockInfo => alert !== null);
-      const significantChangeThreshold = 50;
+      const significantChangeThreshold = 30; // Updated from 50 to 30
 
       validResults.forEach(alert => {
         if (alert.volumeChangePercent !== undefined && Math.abs(alert.volumeChangePercent) > significantChangeThreshold) {
