@@ -11,6 +11,7 @@ export interface StockInfo {
   volumeChangePercent?: number; // Optional: Calculated percentage change for alerts
   sustainedBuyingPrediction?: SustainedBuyingPrediction; // Optional: AI prediction for sustained buying
   strongBuySignalPrediction?: StrongBuySignalOutput; // Optional: AI prediction for strong buy signal
+  midTermPrediction?: PredictMidTermIncreaseOutput & { isLoading: boolean }; // Optional: AI prediction for mid-term buy
 }
 
 /**
@@ -171,4 +172,25 @@ export interface StrongBuySignalOutput {
   predictedOutcome6Days: string;
   rationale: string;
   isLoading?: boolean; // For UI state management
+}
+
+/**
+ * Input for the Mid-Term Increase Prediction AI Flow.
+ */
+export interface PredictMidTermIncreaseInput {
+  symbol: string;
+  currentPrice: number;
+  recentVolumeChangePercent: number;
+  historicalData: string; // JSON string of daily {date, close, volume} for last 3-6 months
+  worldScenario?: string;
+}
+
+/**
+ * Output for the Mid-Term Increase Prediction AI Flow.
+ */
+export interface PredictMidTermIncreaseOutput {
+  isGoodBuy: boolean;
+  predictedPriceChange: string;
+  confidence: 'High' | 'Medium' | 'Low';
+  rationale: string;
 }

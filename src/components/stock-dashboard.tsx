@@ -3,10 +3,11 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import type { StockInfo, StockFutureChangePrediction, VolumeHistoryEntry, IntradayStockDataPoint, StrongBuySignalOutput } from '@/types';
+import type { StockInfo, StockFutureChangePrediction, VolumeHistoryEntry, IntradayStockDataPoint, StrongBuySignalOutput, PredictMidTermIncreaseOutput } from '@/types';
 import { StockAlerts } from '@/components/stock-alerts';
 import { SustainedBuyingAlerts } from '@/components/sustained-buying-alerts';
-import { StrongBuySignalAlerts } from '@/components/strong-buy-signal-alerts'; // New Component
+import { StrongBuySignalAlerts } from '@/components/strong-buy-signal-alerts';
+import { MidTermBuyPredictions } from '@/components/mid-term-buy-predictions'; // New Component
 import { StockFuturePrediction } from '@/components/stock-future-prediction';
 import { NiftyOptionChain } from '@/components/nifty-option-chain';
 import { VolumeLineChart } from '@/components/volume-line-chart';
@@ -17,11 +18,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { predictSustainedBuyingRise, type PredictSustainedBuyingRiseInput } from '@/ai/flows/predict-sustained-buying-rise';
 import { predictStockFutureChange, type PredictStockFutureChangeInput } from '@/ai/flows/predict-stock-future-change';
-import { predictStrongBuySignal, type PredictStrongBuySignalInput } from '@/ai/flows/predict-strong-buy-signal'; // New AI Flow
+import { predictStrongBuySignal, type PredictStrongBuySignalInput } from '@/ai/flows/predict-strong-buy-signal';
+import { predictMidTermIncrease, type PredictMidTermIncreaseInput } from '@/ai/flows/predict-mid-term-increase'; // New AI Flow
 import { getFyersStockPrice as getAngelOneStockPrice } from '@/services/fyers';
 import { getStockVolume } from '@/services/nse';
 import { getHistoricalStockData as fetchHistoricalDataService, getHistoricalIntradayStockData, type HistoricalStockDataPoint } from '@/services/trading-view';
-import { format } from 'date-fns';
+import { format, subMonths } from 'date-fns';
 import { MONITORED_STOCKS } from '@/lib/monitored_stocks';
 
 
@@ -229,6 +231,7 @@ export function StockDashboard() {
   const [volumeChangeAlerts, setVolumeChangeAlerts] = useState<StockInfo[]>([]);
   const [sustainedBuyingAlerts, setSustainedBuyingAlerts] = useState<StockInfo[]>([]);
   const [strongBuySignalAlerts, setStrongBuySignalAlerts] = useState<StockInfo[]>([]);
+  const [midTermBuyAlerts, setMidTermBuyAlerts] = useState<StockInfo[]>([]); // New State
 
   const [volumeHistory, setVolumeHistory] = useState<Record<string, VolumeHistoryEntry[]>>({});
   const [selectedStockForVolumeChart, setSelectedStockForVolumeChart] = useState<string | null>(null);
@@ -469,6 +472,7 @@ export function StockDashboard() {
 
       setVolumeChangeAlerts(instantAlertsWithNames);
       setSustainedBuyingAlerts(sustainedAlertsWithPlaceholders);
+
       setStrongBuySignalAlerts(prev => {
          const updatedStrongBuys = [...prev];
          sustainedAlertsWithPlaceholders.forEach(sa => {
@@ -477,6 +481,19 @@ export function StockDashboard() {
              }
          });
          return updatedStrongBuys;
+      });
+      
+      setMidTermBuyAlerts(prev => {
+         const updatedMidTermBuys = [...prev];
+         instantAlertsWithNames.forEach(ia => {
+             if (!updatedMidTermBuys.find(mtb => mtb.symbol === ia.symbol) && ia.volumeChangePercent && ia.volumeChangePercent > 0) {
+                 updatedMidTermBuys.push({
+                     ...ia,
+                     midTermPrediction: { isLoading: true } as any, // Add loading placeholder
+                 });
+             }
+         });
+         return updatedMidTermBuys;
       });
 
 
@@ -728,6 +745,81 @@ export function StockDashboard() {
     }
   }, [sustainedBuyingAlerts]);
 
+  // Effect for 10-15 Day Mid-Term Buy Prediction
+  useEffect(() => {
+    const fetchMidTermPredictions = async () => {
+        const alertsForProcessing = midTermBuyAlerts.filter(
+            alert => alert.midTermPrediction?.isLoading
+        );
+
+        if (alertsForProcessing.length === 0) return;
+
+        const worldScenarioSummary = "Traders are currently weighing global inflation data against domestic growth indicators. Sector rotation is evident, and specific company news is a key driver.";
+
+        const predictionPromises = alertsForProcessing.map(async (alert) => {
+            try {
+                const today = new Date();
+                const sixMonthsAgo = subMonths(today, 6);
+                const yesterday = new Date(today);
+                yesterday.setDate(today.getDate() - 1);
+
+                const histDataPoints: HistoricalStockDataPoint[] = await fetchHistoricalDataService(alert.symbol, sixMonthsAgo, yesterday);
+                const historicalDataString = JSON.stringify(histDataPoints.map(d => ({
+                    date: d.date.toISOString().split('T')[0],
+                    close: d.close,
+                    volume: d.volume,
+                })));
+
+                if (alert.price === null || alert.volumeChangePercent === undefined) {
+                    throw new Error("Missing price or volume change for prediction.");
+                }
+
+                const input: PredictMidTermIncreaseInput = {
+                    symbol: alert.symbol,
+                    currentPrice: alert.price,
+                    recentVolumeChangePercent: alert.volumeChangePercent,
+                    historicalData: historicalDataString,
+                    worldScenario: worldScenarioSummary,
+                };
+
+                const predictionResult = await predictMidTermIncrease(input);
+                return {
+                    ...alert,
+                    midTermPrediction: { ...predictionResult, isLoading: false },
+                };
+
+            } catch (error) {
+                console.error(`[MidTerm Pred] Error for ${alert.symbol}:`, error);
+                return {
+                    ...alert,
+                    midTermPrediction: {
+                        isGoodBuy: false,
+                        predictedPriceChange: "Prediction Failed",
+                        confidence: "Low",
+                        rationale: "An error occurred during AI analysis.",
+                        isLoading: false,
+                    } as PredictMidTermIncreaseOutput & { isLoading: boolean },
+                };
+            }
+        });
+
+        const processedAlerts = await Promise.all(predictionPromises);
+
+        setMidTermBuyAlerts(prevAlerts => {
+            const updatedAlertsMap = new Map(prevAlerts.map(a => [a.symbol, a]));
+            processedAlerts.forEach(pa => {
+                updatedAlertsMap.set(pa.symbol, pa);
+            });
+            return Array.from(updatedAlertsMap.values())
+                        .sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
+        });
+    };
+
+    if (midTermBuyAlerts.some(a => a.midTermPrediction?.isLoading)) {
+        fetchMidTermPredictions();
+    }
+  }, [midTermBuyAlerts]);
+
 
    useEffect(() => {
        const generateOptions = async () => {
@@ -861,6 +953,11 @@ export function StockDashboard() {
              className="shadow-md"
              onViewChart={handleViewVolumeChart}
            />
+            <MidTermBuyPredictions
+                alerts={midTermBuyAlerts}
+                isLoading={isLoadingAlerts && midTermBuyAlerts.length === 0}
+                className="shadow-md"
+            />
            <SustainedBuyingAlerts
              alerts={sustainedBuyingAlerts}
              isLoading={isLoadingAlerts && sustainedBuyingAlerts.length === 0}
@@ -876,5 +973,3 @@ export function StockDashboard() {
     </div>
   );
 }
-
-    
