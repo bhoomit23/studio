@@ -219,7 +219,7 @@ const getStockName = async (symbol: string): Promise<string> => {
 let previousVolumes: Record<string, { volume: number | null, timestamp: Date | null }> = {};
 let highBuyingVolumeStartTimes: Record<string, Date> = {};
 
-const SUSTAINED_BUYING_THRESHOLD_MINUTES = 10;
+const SUSTAINED_BUYING_THRESHOLD_MINUTES = 5;
 const PRICE_UPDATE_INTERVAL_MS = 60000 * 5;
 const ALERT_CHECK_INTERVAL_MS = 60000 * 1;
 const MAX_VOLUME_HISTORY_POINTS = 150;
@@ -876,3 +876,5 @@ export function StockDashboard() {
     </div>
   );
 }
+
+    

@@ -69,7 +69,7 @@ export function SustainedBuyingAlerts({ alerts, isLoading, className }: Sustaine
           <BarChartBig className="text-primary" />
           Sustained High Buying Alerts
         </CardTitle>
-        <CardDescription>Stocks with high buying volume (&gt;50% increase) sustained for 10+ minutes, with AI price rise prediction.</CardDescription>
+        <CardDescription>Stocks with high buying volume (&gt;30% increase) sustained for 5+ minutes, with AI price rise prediction.</CardDescription>
         <div className="relative mt-2">
            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
            <Input
@@ -182,3 +182,5 @@ export function SustainedBuyingAlerts({ alerts, isLoading, className }: Sustaine
     </Card>
   );
 }
+
+    
