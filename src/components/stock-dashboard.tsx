@@ -332,7 +332,6 @@ export function StockDashboard() {
     const currentInstantAlerts: StockInfo[] = [];
     const identifiedSustainedAlerts: StockInfo[] = [];
     const now = new Date();
-    const collectedVolumeHistoryUpdates: {symbol: string, entry: VolumeHistoryEntry }[] = [];
 
     try {
       const alertProcessingPromises = MONITORED_STOCKS.map(async (symbol) => {
@@ -357,7 +356,6 @@ export function StockDashboard() {
                      time: format(volumeData.timestamp as Date, "HH:mm"),
                      volume: volumeData.volume as number,
                 };
-                // This update to previousVolumes is for the *next* cycle, which is correct.
                 previousVolumes[symbol] = { volume: volumeData.volume, timestamp: volumeData.timestamp };
             }
 
@@ -381,7 +379,6 @@ export function StockDashboard() {
       const results = await Promise.all(alertProcessingPromises);
       const validResults = results.filter((res): res is { currentStockData: StockInfo; newVolumeHistoryEntry: VolumeHistoryEntry | null; symbol: string; } => res !== null && res.currentStockData !== null);
 
-      // Batch update volume history state
       setVolumeHistory(prevHistory => {
           const nextHistory = { ...prevHistory };
           validResults.forEach(result => {
@@ -467,33 +464,40 @@ export function StockDashboard() {
       const instantAlertsWithNames = populateNames(currentInstantAlerts);
       const sustainedAlertsWithPlaceholders = populateNames(identifiedSustainedAlerts);
 
-      instantAlertsWithNames.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
-      sustainedAlertsWithPlaceholders.sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!));
+      setVolumeChangeAlerts(instantAlertsWithNames.sort((a, b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0)));
 
-      setVolumeChangeAlerts(instantAlertsWithNames);
-      setSustainedBuyingAlerts(sustainedAlertsWithPlaceholders);
+      // Additive update for sustained buying alerts
+      setSustainedBuyingAlerts(prev => {
+         const updatedAlerts = new Map(prev.map(a => [a.symbol, a]));
+         sustainedAlertsWithPlaceholders.forEach(alert => {
+             updatedAlerts.set(alert.symbol, alert);
+         });
+         return Array.from(updatedAlerts.values()).sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
+      });
 
+      // Additive update for strong buy signals
       setStrongBuySignalAlerts(prev => {
-         const updatedStrongBuys = [...prev];
+         const updatedAlerts = new Map(prev.map(a => [a.symbol, a]));
          sustainedAlertsWithPlaceholders.forEach(sa => {
-             if (!updatedStrongBuys.find(sbs => sbs.symbol === sa.symbol)) {
-                 updatedStrongBuys.push({...sa});
+             if (!updatedAlerts.has(sa.symbol)) {
+                 updatedAlerts.set(sa.symbol, {...sa});
              }
          });
-         return updatedStrongBuys;
+         return Array.from(updatedAlerts.values()).sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
       });
       
+      // Additive update for mid-term buy alerts
       setMidTermBuyAlerts(prev => {
-         const updatedMidTermBuys = [...prev];
+         const updatedAlerts = new Map(prev.map(a => [a.symbol, a]));
          instantAlertsWithNames.forEach(ia => {
-             if (!updatedMidTermBuys.find(mtb => mtb.symbol === ia.symbol) && ia.volumeChangePercent && ia.volumeChangePercent > 0) {
-                 updatedMidTermBuys.push({
+             if (ia.volumeChangePercent && ia.volumeChangePercent > 0 && !updatedAlerts.has(ia.symbol)) {
+                 updatedAlerts.set(ia.symbol, {
                      ...ia,
-                     midTermPrediction: { isLoading: true } as any, // Add loading placeholder
+                     midTermPrediction: { isLoading: true } as any,
                  });
              }
          });
-         return updatedMidTermBuys;
+         return Array.from(updatedAlerts.values()).sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
       });
 
 
@@ -643,7 +647,7 @@ export function StockDashboard() {
       const newPredictedAlerts = await Promise.all(updatedAlertsPromises);
       setSustainedBuyingAlerts(prevAlerts =>
         prevAlerts.map(pa => newPredictedAlerts.find(npa => npa.symbol === pa.symbol) || pa)
-                  .sort((a, b) => Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!))
+                  .sort((a, b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0))
       );
     };
 
@@ -735,7 +739,7 @@ export function StockDashboard() {
                         .sort((a, b) => {
                             if (a.strongBuySignalPrediction!.signalStrength === "Strong Buy" && b.strongBuySignalPrediction!.signalStrength !== "Strong Buy") return -1;
                             if (a.strongBuySignalPrediction!.signalStrength !== "Strong Buy" && b.strongBuySignalPrediction!.signalStrength === "Strong Buy") return 1;
-                            return Math.abs(b.volumeChangePercent!) - Math.abs(a.volumeChangePercent!);
+                            return (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0);
                         });
         });
     };
