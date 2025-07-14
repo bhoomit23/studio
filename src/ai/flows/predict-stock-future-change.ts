@@ -46,7 +46,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a financial analyst. Based on the provided historical daily closing stock data and the latest price for {{symbol}}, predict whether the stock price is likely to increase or decrease over the next two months.
   {{#if worldScenario}}
   Consider the following global context in your analysis:
-  {{{worldScenario}}}
+  "{{{worldScenario}}}"
   {{/if}}
 
   Latest Closing Price: ₹{{{latestPrice}}}
@@ -70,40 +70,49 @@ const predictStockFutureChangeFlow = ai.defineFlow<
     outputSchema: PredictStockFutureChangeOutputSchema,
   },
   async (input): Promise<PredictStockFutureChangeOutput> => {
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    const twoYearsAgo = new Date(today.getFullYear() - 2, today.getMonth(), today.getDate());
+    try {
+        const today = new Date();
+        const yesterday = new Date(today);
+        yesterday.setDate(today.getDate() - 1);
+        const twoYearsAgo = new Date(today.getFullYear() - 2, today.getMonth(), today.getDate());
 
-    const historicalStockDataPoints: HistoricalStockDataPoint[] = await getHistoricalStockData(input.symbol, twoYearsAgo, yesterday);
+        const historicalStockDataPoints: HistoricalStockDataPoint[] = await getHistoricalStockData(input.symbol, twoYearsAgo, yesterday);
 
-    const promptHistoricalData = historicalStockDataPoints.map(d => ({
-        date: d.date.toISOString().split('T')[0],
-        close: d.close,
-    }));
+        const promptHistoricalData = historicalStockDataPoints.map(d => ({
+            date: d.date.toISOString().split('T')[0],
+            close: d.close,
+        }));
 
-    const historicalDataString = JSON.stringify(promptHistoricalData);
-    const latestPrice = promptHistoricalData.length > 0 ? promptHistoricalData[promptHistoricalData.length - 1].close : 0;
+        const historicalDataString = JSON.stringify(promptHistoricalData);
+        const latestPrice = promptHistoricalData.length > 0 ? promptHistoricalData[promptHistoricalData.length - 1].close : 0;
 
-    const {output} = await prompt({
-      symbol: input.symbol,
-      historicalData: historicalDataString,
-      latestPrice: latestPrice,
-      worldScenario: input.worldScenario,
-    });
+        const {output} = await prompt({
+          symbol: input.symbol,
+          historicalData: historicalDataString,
+          latestPrice: latestPrice,
+          worldScenario: input.worldScenario,
+        });
 
-    if (!output) {
+        if (!output) {
+            return {
+                symbol: input.symbol,
+                direction: "Uncertain",
+                rationale: "AI model failed to return a prediction.",
+            };
+        }
+        
         return {
             symbol: input.symbol,
-            direction: "Uncertain",
-            rationale: "AI model failed to return a prediction.",
+            direction: output.direction,
+            rationale: output.rationale,
+        };
+    } catch (error) {
+        console.error(`Error in predictStockFutureChangeFlow for ${input.symbol}:`, error);
+        return {
+            symbol: input.symbol,
+            direction: "Error",
+            rationale: "An error occurred while fetching data or getting a prediction.",
         };
     }
-    
-    return {
-        symbol: input.symbol,
-        direction: output.direction,
-        rationale: output.rationale,
-    };
   }
 );

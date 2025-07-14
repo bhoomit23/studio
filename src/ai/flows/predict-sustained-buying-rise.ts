@@ -63,7 +63,7 @@ Current Day's Intraday Volume Pattern (from 9:15 AM onwards, showing volume at d
 
 {{#if worldScenario}}
 Also consider the following brief global context if it might influence short-term sentiment:
-{{{worldScenario}}}
+"{{{worldScenario}}}"
 {{/if}}
 
 Based on this significant and sustained buying pressure, the provided intraday volume pattern for today (if available), the historical daily context (trends, support/resistance evident in data, volatility), and the global context (if provided), predict the potential percentage rise for {{symbol}} over the **next 5 trading days**.
@@ -86,22 +86,30 @@ const predictSustainedBuyingRiseFlow = ai.defineFlow<
     outputSchema: PredictSustainedBuyingRiseOutputSchema,
   },
   async (input): Promise<PredictSustainedBuyingRiseOutput> => {
-    const {output} = await prompt(input);
+    try {
+        const {output} = await prompt(input);
 
-    if (!output) {
-        console.error("Prediction flow did not return an output for symbol:", input.symbol);
+        if (!output) {
+            console.error("Prediction flow did not return an output for symbol:", input.symbol);
+            return {
+                symbol: input.symbol,
+                predictedRisePercentage: "Error",
+                analysis: "AI model failed to return a response.",
+            };
+        }
+        
+        return {
+            symbol: input.symbol,
+            predictedRisePercentage: output.predictedRisePercentage,
+            analysis: output.analysis,
+        };
+    } catch (error) {
+        console.error(`Error in predictSustainedBuyingRiseFlow for ${input.symbol}:`, error);
         return {
             symbol: input.symbol,
             predictedRisePercentage: "Error",
-            analysis: "AI model failed to return a response.",
+            analysis: "An error occurred while fetching the AI prediction.",
         };
     }
-    
-    return {
-        symbol: input.symbol,
-        predictedRisePercentage: output.predictedRisePercentage,
-        analysis: output.analysis,
-    };
   }
 );
-

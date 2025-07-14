@@ -160,7 +160,7 @@ export interface PredictStrongBuySignalInput {
   recentVolumeIncreasePercent: number;
   sustainedDurationMinutes: number;
   historicalData: string; // JSON string of daily {date, close, volume} for last 60-90 days
-  worldScenario: string;
+  worldScenario?: string;
 }
 
 /**
