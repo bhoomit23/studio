@@ -48,27 +48,27 @@ Alert Details:
 
 Historical Performance (last 3-6 months, daily closing price and volume):
 {{{historicalData}}}
-**Critically analyze this historical data. Look for:
-- The stock's reaction to past volume surges. Did it lead to a sustained rally, a short-term pop, or a reversal?
-- Key support and resistance levels. Is the stock near a major support level after a dip, or is it hitting a resistance ceiling?
-- The overall trend (uptrend, downtrend, sideways).**
+**Critically analyze this historical data by applying principles similar to Simple Harmonic Motion, where the price oscillates between support and resistance levels. Look for:
+- The stock's reaction to past volume surges. Did it lead to a sustained move or a reversal?
+- Clear support and resistance levels that define the stock's trading range. Is the stock bouncing off a strong support level or being rejected from a resistance level?
+- The overall trend (uptrend, downtrend, sideways/oscillating). Is the stock in a predictable cycle?**
 
 {{#if worldScenario}}
 Global and Company-Specific Context:
 "{{{worldScenario}}}"
-**Factor this context into your analysis. Positive company news (like good earnings) combined with a volume surge is a strong signal.**
+**Factor this context into your analysis. Positive company news (like good earnings) combined with a volume surge is a strong signal, especially if it's happening at a support level.**
 {{else}}
 Context: Assume generally mixed market conditions with no major company-specific news.
 {{/if}}
 
 Analysis Task:
-Based on a thorough analysis of the historical data, the nature of the recent volume change, and the provided context, determine if {{symbol}} is a good buy for a 10-15 day period.
+Based on a thorough analysis of the historical oscillatory patterns, the nature of the recent volume change, and the provided context, determine if {{symbol}} is a good buy for a 10-15 day period. The ideal buy signal is a high-volume bounce from a well-established support level in an otherwise stable or uptrending channel.
 
 Output Requirements (ensure your entire output is in the specified JSON format):
 1.  **isGoodBuy**: Set to \`true\` only if you have a solid, data-backed reason to believe the stock will likely increase in the next 10-15 days. If the outlook is bearish, neutral, or uncertain, set to \`false\`. A simple volume surge is not enough; it must be supported by historical trends.
 2.  **predictedPriceChange**: Provide a concise, quantitative prediction for the next 10-15 days (e.g., "Potential for 3-5% increase", "Likely to consolidate around ₹X", "Risk of a 2-4% pullback to support").
-3.  **confidence**: Your confidence in this prediction ('High', 'Medium', or 'Low'). Reserve 'High' for cases where historical data and context strongly align.
-4.  **rationale**: Your detailed reasoning (2-3 sentences). Explain *why* based on your analysis of the historical data and volume event. For example, "The recent volume surge is happening as the stock bounces off a strong historical support level at ₹X, which has previously led to multi-day rallies. This suggests potential for a similar move."
+3.  **confidence**: Your confidence in this prediction ('High', 'Medium', or 'Low'). Reserve 'High' for cases where historical data and context strongly align with an oscillatory upswing.
+4.  **rationale**: Your detailed reasoning (2-3 sentences). Explain *why* based on your analysis of the historical data and volume event. For example, "The recent volume surge is happening as the stock bounces off a strong historical support level at ₹X, which has previously initiated multi-day rallies. This suggests potential for a cyclical upswing."
 `,
 });
 
