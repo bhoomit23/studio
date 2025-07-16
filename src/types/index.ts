@@ -10,7 +10,6 @@ export interface StockInfo {
   timestamp: Date | null;
   volumeChangePercent?: number; // Optional: Calculated percentage change for alerts
   sustainedBuyingPrediction?: SustainedBuyingPrediction; // Optional: AI prediction for sustained buying
-  strongBuySignalPrediction?: StrongBuySignalOutput; // Optional: AI prediction for strong buy signal
   midTermPrediction?: PredictMidTermIncreaseOutput & { isLoading: boolean }; // Optional: AI prediction for mid-term buy
 }
 
@@ -149,29 +148,6 @@ export interface PcrHistoryEntry {
 export interface VolumeHistoryEntry {
   time: string; // Formatted time HH:mm
   volume: number;
-}
-
-/**
- * Input for the Strong Buy Signal Prediction AI Flow.
- */
-export interface PredictStrongBuySignalInput {
-  symbol: string;
-  currentPrice: number;
-  recentVolumeIncreasePercent: number;
-  sustainedDurationMinutes: number;
-  historicalData: string; // JSON string of daily {date, close, volume} for last 60-90 days
-  worldScenario?: string;
-}
-
-/**
- * Output for the Strong Buy Signal Prediction AI Flow.
- */
-export interface StrongBuySignalOutput {
-  signalStrength: 'Strong Buy' | 'Moderate Buy' | 'Neutral' | 'Hold' | 'Avoid' | string; // string for robustness
-  confidence: 'High' | 'Medium' | 'Low' | string;
-  predictedOutcome6Days: string;
-  rationale: string;
-  isLoading?: boolean; // For UI state management
 }
 
 /**

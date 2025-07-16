@@ -3,10 +3,9 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import type { StockInfo, StockFutureChangePrediction, VolumeHistoryEntry, IntradayStockDataPoint, StrongBuySignalOutput, PredictMidTermIncreaseOutput } from '@/types';
+import type { StockInfo, StockFutureChangePrediction, VolumeHistoryEntry, IntradayStockDataPoint, PredictMidTermIncreaseOutput } from '@/types';
 import { StockAlerts } from '@/components/stock-alerts';
 import { SustainedBuyingAlerts } from '@/components/sustained-buying-alerts';
-import { StrongBuySignalAlerts } from '@/components/strong-buy-signal-alerts';
 import { MidTermBuyPredictions } from '@/components/mid-term-buy-predictions'; // New Component
 import { StockFuturePrediction } from '@/components/stock-future-prediction';
 import { NiftyOptionChain } from '@/components/nifty-option-chain';
@@ -18,7 +17,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { predictSustainedBuyingRise, type PredictSustainedBuyingRiseInput } from '@/ai/flows/predict-sustained-buying-rise';
 import { predictStockFutureChange, type PredictStockFutureChangeInput } from '@/ai/flows/predict-stock-future-change';
-import { predictStrongBuySignal, type PredictStrongBuySignalInput } from '@/ai/flows/predict-strong-buy-signal';
 import { predictMidTermIncrease, type PredictMidTermIncreaseInput } from '@/ai/flows/predict-mid-term-increase'; // New AI Flow
 import { getFyersStockPrice as getAngelOneStockPrice } from '@/services/fyers';
 import { getStockVolume } from '@/services/nse';
@@ -230,7 +228,6 @@ export function StockDashboard() {
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>(MONITORED_STOCKS[0]);
   const [volumeChangeAlerts, setVolumeChangeAlerts] = useState<StockInfo[]>([]);
   const [sustainedBuyingAlerts, setSustainedBuyingAlerts] = useState<StockInfo[]>([]);
-  const [strongBuySignalAlerts, setStrongBuySignalAlerts] = useState<StockInfo[]>([]);
   const [midTermBuyAlerts, setMidTermBuyAlerts] = useState<StockInfo[]>([]); // New State
 
   const [volumeHistory, setVolumeHistory] = useState<Record<string, VolumeHistoryEntry[]>>({});
@@ -417,13 +414,6 @@ export function StockDashboard() {
                                 analysis: '',
                                 isLoading: true,
                             },
-                            strongBuySignalPrediction: {
-                                signalStrength: '',
-                                confidence: '',
-                                predictedOutcome6Days: '',
-                                rationale: '',
-                                isLoading: true,
-                            }
                         });
                     }
                 }
@@ -475,17 +465,6 @@ export function StockDashboard() {
          return Array.from(updatedAlerts.values()).sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
       });
 
-      // Additive update for strong buy signals
-      setStrongBuySignalAlerts(prev => {
-         const updatedAlerts = new Map(prev.map(a => [a.symbol, a]));
-         sustainedAlertsWithPlaceholders.forEach(sa => {
-             if (!updatedAlerts.has(sa.symbol)) {
-                 updatedAlerts.set(sa.symbol, {...sa});
-             }
-         });
-         return Array.from(updatedAlerts.values()).sort((a,b) => (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0));
-      });
-      
       // Additive update for mid-term buy alerts
       setMidTermBuyAlerts(prev => {
          const updatedAlerts = new Map(prev.map(a => [a.symbol, a]));
@@ -653,99 +632,6 @@ export function StockDashboard() {
 
     if (sustainedBuyingAlerts.some(a => a.sustainedBuyingPrediction?.isLoading)) {
         fetchPredictionsForSustainedAlerts();
-    }
-  }, [sustainedBuyingAlerts]);
-
-  // Effect for 6-Day Strong Buy Signal Prediction
-  useEffect(() => {
-    const fetchStrongBuySignals = async () => {
-        const alertsForStrongBuyProcessing = sustainedBuyingAlerts.filter(
-            alert => alert.strongBuySignalPrediction?.isLoading
-        );
-
-        if (alertsForStrongBuyProcessing.length === 0) return;
-
-        const worldScenarioSummary = "Current market conditions show mixed signals with sector-specific opportunities. Global inflation and interest rate policies remain key factors.";
-
-        const strongBuyPromises = alertsForStrongBuyProcessing.map(async (alert) => {
-            try {
-                const today = new Date();
-                const ninetyDaysAgo = new Date(today);
-                ninetyDaysAgo.setDate(today.getDate() - 90);
-                const yesterday = new Date(today);
-                yesterday.setDate(today.getDate() - 1);
-
-                const histDataPoints: HistoricalStockDataPoint[] = await fetchHistoricalDataService(alert.symbol, ninetyDaysAgo, yesterday);
-                const promptHistoricalData = histDataPoints.map(d => ({
-                    date: d.date.toISOString().split('T')[0],
-                    close: d.close,
-                    volume: d.volume,
-                }));
-                const historicalDataString = JSON.stringify(promptHistoricalData);
-
-                if (alert.price === null || alert.volumeChangePercent === undefined) {
-                    console.warn(`[StrongBuy Pred] Skipping for ${alert.symbol} due to missing price/volumeChangePercent.`);
-                    return {
-                        ...alert,
-                        strongBuySignalPrediction: {
-                            signalStrength: "Neutral",
-                            confidence: "Low",
-                            predictedOutcome6Days: "Input data missing.",
-                            rationale: "Essential data for prediction was not available.",
-                            isLoading: false,
-                        } as StrongBuySignalOutput,
-                    };
-                }
-
-                const input: PredictStrongBuySignalInput = {
-                    symbol: alert.symbol,
-                    currentPrice: alert.price,
-                    recentVolumeIncreasePercent: alert.volumeChangePercent,
-                    sustainedDurationMinutes: SUSTAINED_BUYING_THRESHOLD_MINUTES,
-                    historicalData: historicalDataString,
-                    worldScenario: worldScenarioSummary,
-                };
-
-                const predictionResult = await predictStrongBuySignal(input);
-                return {
-                    ...alert,
-                    strongBuySignalPrediction: { ...predictionResult, isLoading: false },
-                };
-
-            } catch (error) {
-                console.error(`[StrongBuy Pred] Error for ${alert.symbol}:`, error);
-                return {
-                    ...alert,
-                    strongBuySignalPrediction: {
-                        signalStrength: "Neutral",
-                        confidence: "Low",
-                        predictedOutcome6Days: "Error during prediction.",
-                        rationale: "AI analysis failed to generate a signal.",
-                        isLoading: false,
-                    } as StrongBuySignalOutput,
-                };
-            }
-        });
-
-        const processedStrongBuyAlerts = await Promise.all(strongBuyPromises);
-
-        setStrongBuySignalAlerts(prevAlerts => {
-            const updatedAlertsMap = new Map(prevAlerts.map(a => [a.symbol, a]));
-            processedStrongBuyAlerts.forEach(pa => {
-                updatedAlertsMap.set(pa.symbol, pa);
-            });
-            return Array.from(updatedAlertsMap.values())
-                        .filter(a => a.strongBuySignalPrediction)
-                        .sort((a, b) => {
-                            if (a.strongBuySignalPrediction!.signalStrength === "Strong Buy" && b.strongBuySignalPrediction!.signalStrength !== "Strong Buy") return -1;
-                            if (a.strongBuySignalPrediction!.signalStrength !== "Strong Buy" && b.strongBuySignalPrediction!.signalStrength === "Strong Buy") return 1;
-                            return (b.timestamp?.getTime() ?? 0) - (a.timestamp?.getTime() ?? 0);
-                        });
-        });
-    };
-
-    if (sustainedBuyingAlerts.some(a => a.strongBuySignalPrediction?.isLoading)) {
-        fetchStrongBuySignals();
     }
   }, [sustainedBuyingAlerts]);
 
@@ -965,11 +851,6 @@ export function StockDashboard() {
            <SustainedBuyingAlerts
              alerts={sustainedBuyingAlerts}
              isLoading={isLoadingAlerts && sustainedBuyingAlerts.length === 0}
-             className="shadow-md"
-           />
-           <StrongBuySignalAlerts
-             alerts={strongBuySignalAlerts}
-             isLoading={isLoadingAlerts && strongBuySignalAlerts.filter(a=>a.strongBuySignalPrediction?.signalStrength === 'Strong Buy').length === 0}
              className="shadow-md"
            />
         </div>
