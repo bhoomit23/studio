@@ -170,3 +170,27 @@ export interface PredictMidTermIncreaseOutput {
   confidence: 'High' | 'Medium' | 'Low';
   rationale: string;
 }
+
+
+/**
+ * Input for the Sector Performance Prediction AI Flow.
+ */
+export interface PredictSectorPerformanceInput {
+  worldNews: string;
+}
+
+/**
+ * Represents a single predicted sector's information.
+ */
+export interface PredictedSector {
+    sector: string;
+    rationale: string;
+    confidence: 'High' | 'Medium' | 'Low' | string;
+}
+
+/**
+ * Output for the Sector Performance Prediction AI Flow.
+ */
+export interface PredictSectorPerformanceOutput {
+  predictedSectors: PredictedSector[];
+}

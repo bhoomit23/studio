@@ -10,6 +10,7 @@ import { MidTermBuyPredictions } from '@/components/mid-term-buy-predictions'; /
 import { StockFuturePrediction } from '@/components/stock-future-prediction';
 import { NiftyOptionChain } from '@/components/nifty-option-chain';
 import { VolumeLineChart } from '@/components/volume-line-chart';
+import { SectorPerformancePredictor } from '@/components/sector-performance-predictor';
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -793,37 +794,41 @@ export function StockDashboard() {
          </div>
       </header>
 
-      <Card className="shadow-md">
-        <CardHeader>
-          <CardTitle>Predict Stock Future Outlook (2 Months)</CardTitle>
-          <CardDescription>Select a stock and click "Predict Outlook" to get an AI-powered prediction for the next two months, considering current world events.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col sm:flex-row items-start sm:items-end gap-2">
-          <div className="w-full sm:w-auto flex-grow">
-             <Combobox
-               options={stockOptions}
-               value={searchStockForFuture}
-               onValueChange={handleSearchStockForFutureChange}
-               placeholder="Search stock for prediction..."
-               searchPlaceholder="Search stock name/symbol..."
-               emptyText="No matching stock found."
-               className="w-full bg-card shadow-sm"
-               popoverClassName="w-[--radix-popover-trigger-width]"
-             />
-          </div>
-          <Button onClick={handlePredictFuture} disabled={isLoadingFuturePrediction || !searchStockForFuture} className="w-full sm:w-auto">
-            {isLoadingFuturePrediction ? 'Predicting...' : 'Predict Outlook'}
-          </Button>
-        </CardContent>
-      </Card>
-       { (isLoadingFuturePrediction || futurePredictionResult) && (
-          <StockFuturePrediction
-            symbol={searchStockForFuture}
-            prediction={futurePredictionResult}
-            isLoading={isLoadingFuturePrediction}
-            className="shadow-md mt-4"
-          />
-        )}
+      <div className="space-y-6">
+          <Card className="shadow-md">
+            <CardHeader>
+              <CardTitle>Predict Stock Future Outlook (2 Months)</CardTitle>
+              <CardDescription>Select a stock and click "Predict Outlook" to get an AI-powered prediction for the next two months, considering current world events.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col sm:flex-row items-start sm:items-end gap-2">
+              <div className="w-full sm:w-auto flex-grow">
+                 <Combobox
+                   options={stockOptions}
+                   value={searchStockForFuture}
+                   onValueChange={handleSearchStockForFutureChange}
+                   placeholder="Search stock for prediction..."
+                   searchPlaceholder="Search stock name/symbol..."
+                   emptyText="No matching stock found."
+                   className="w-full bg-card shadow-sm"
+                   popoverClassName="w-[--radix-popover-trigger-width]"
+                 />
+              </div>
+              <Button onClick={handlePredictFuture} disabled={isLoadingFuturePrediction || !searchStockForFuture} className="w-full sm:w-auto">
+                {isLoadingFuturePrediction ? 'Predicting...' : 'Predict Outlook'}
+              </Button>
+            </CardContent>
+          </Card>
+           { (isLoadingFuturePrediction || futurePredictionResult) && (
+              <StockFuturePrediction
+                symbol={searchStockForFuture}
+                prediction={futurePredictionResult}
+                isLoading={isLoadingFuturePrediction}
+                className="shadow-md"
+              />
+            )}
+            
+            <SectorPerformancePredictor />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
