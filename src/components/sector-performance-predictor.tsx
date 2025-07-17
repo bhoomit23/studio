@@ -13,8 +13,14 @@ import { Lightbulb, TrendingUp, AlertTriangle } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
+const defaultNews = `Global markets show mixed signals as the US Federal Reserve hints at holding interest rates steady, citing persistent inflation concerns. Technology stocks see a surge following breakthroughs in AI hardware, with major chip manufacturers announcing next-generation processors. 
+
+In India, the government has announced a significant infrastructure push, with plans to expand the national highway network and modernize railway systems over the next five years. This is expected to heavily boost the cement, steel, and capital goods industries. Meanwhile, a better-than-expected monsoon forecast is raising optimism for the rural economy, which could lead to increased demand for FMCG products and two-wheelers.
+
+On the energy front, geopolitical tensions in the Middle East are causing volatility in crude oil prices, putting pressure on airline and paint companies. However, this has renewed focus on renewable energy, with the Indian government offering new subsidies for solar panel manufacturing and electric vehicle (EV) adoption.`;
+
 export function SectorPerformancePredictor() {
-  const [newsInput, setNewsInput] = useState('');
+  const [newsInput, setNewsInput] = useState(defaultNews);
   const [isLoading, setIsLoading] = useState(false);
   const [predictionResult, setPredictionResult] = useState<PredictedSector[] | null>(null);
   const { toast } = useToast();
