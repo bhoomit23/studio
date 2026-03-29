@@ -15,30 +15,27 @@ export interface StockInfo {
 
 /**
  * Represents a single point of historical stock data, typically daily.
- * Used by TradingView service and StockChart component (for multi-day charts).
  */
 export interface HistoricalStockData {
-  date: string; // Using string 'YYYY-MM-DD' for chart library compatibility
-  price: number; // Closing price in INR for the chart
+  date: string; // Using string 'YYYY-MM-DD'
+  price: number;
 }
 
 /**
- * Represents a single point of historical intraday stock data (e.g., 5-minute).
- * Used for 1-day charts.
+ * Represents a single point of historical intraday stock data.
  */
 export interface IntradayStockData {
-  timestamp: string; // Using string like 'HH:mm' for chart display
-  fullTimestamp: Date; // Keep the full Date object for tooltips etc.
-  price: number; // Price in INR at that timestamp
+  timestamp: string; // 'HH:mm'
+  fullTimestamp: Date;
+  price: number;
 }
 
 /**
  * Represents the full historical data point structure from the service (daily).
- * Note: This differs from HistoricalStockData used by the chart.
  */
 export interface HistoricalStockDataPoint {
   symbol: string;
-  date: Date; // Actual Date object
+  date: Date;
   open: number;
   close: number;
   high: number;
@@ -51,9 +48,9 @@ export interface HistoricalStockDataPoint {
  */
 export interface IntradayStockDataPoint {
  symbol: string;
- timestamp: Date; // Full Date object
- price: number; // Price in INR
- volume?: number; // Optional volume for intraday points
+ timestamp: Date;
+ price: number;
+ volume?: number;
 }
 
 /**
@@ -62,7 +59,7 @@ export interface IntradayStockDataPoint {
 export interface SustainedBuyingPrediction {
   predictedRisePercentage: string;
   analysis: string;
-  isLoading: boolean; // To show loading state for this specific prediction
+  isLoading: boolean;
 }
 
 /**
@@ -70,76 +67,8 @@ export interface SustainedBuyingPrediction {
  */
 export interface StockFutureChangePrediction {
   symbol: string;
-  direction: 'Likely Increase' | 'Likely Decrease' | 'Uncertain' | string; // string for fallback
+  direction: 'Likely Increase' | 'Likely Decrease' | 'Uncertain' | string;
   rationale: string;
-}
-
-/**
- * Represents a single row in the Nifty Option Chain.
- */
-export interface NiftyOptionChainEntry {
-  strikePrice: number;
-  callOI: number | null;
-  callChangeOI: number | null;
-  callLTP: number | null;
-  putOI: number | null;
-  putChangeOI: number | null;
-  putLTP: number | null;
-}
-
-/**
- * Represents the overall Nifty Option Chain data structure.
- */
-export interface NiftyOptionChainData {
-  underlyingValue: number | null; // e.g., Nifty Spot price
-  expiryDate: string | null;
-  data: NiftyOptionChainEntry[];
-}
-
-/**
- * Input for the PCR Direction Prediction AI Flow.
- */
-export interface PcrDirectionPredictionInput {
-  currentOverallPcr: number;
-  niftySpotPrice: number;
-  highestCallOIStrike: number | null;
-  highestPutOIStrike: number | null;
-  totalCallOI: number;
-  totalPutOI: number;
-  marketSentiment: string; // General market sentiment
-}
-
-/**
- * Output structure for a single day's PCR prediction.
- */
-export interface PcrDayPrediction {
-  direction: 'Increase' | 'Decrease' | 'Stable' | 'Uncertain';
-  rationale: string;
-}
-
-/**
- * Output for the PCR Direction Prediction AI Flow.
- */
-export interface PcrDirectionPredictionOutput {
-  next2Days: PcrDayPrediction;
-  next3Days: PcrDayPrediction;
-}
-
-/**
- * State for storing PCR prediction in the component.
- */
-export interface PcrPredictionState {
-  prediction: PcrDirectionPredictionOutput | null;
-  isLoading: boolean;
-  error: string | null;
-}
-
-/**
- * Represents an entry in the PCR history for the live chart.
- */
-export interface PcrHistoryEntry {
-  time: string; // ISO string timestamp
-  pcr: number;
 }
 
 /**
@@ -157,7 +86,7 @@ export interface PredictMidTermIncreaseInput {
   symbol: string;
   currentPrice: number;
   recentVolumeChangePercent: number;
-  historicalData: string; // JSON string of daily {date, close, volume} for last 3-6 months
+  historicalData: string; // JSON string of daily {date, close, volume}
   worldScenario?: string;
 }
 
@@ -170,7 +99,6 @@ export interface PredictMidTermIncreaseOutput {
   confidence: 'High' | 'Medium' | 'Low';
   rationale: string;
 }
-
 
 /**
  * Input for the Sector Performance Prediction AI Flow.
